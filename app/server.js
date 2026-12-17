@@ -1,0 +1,47 @@
+// Voice test: opens a small Chrome window that listens on this laptop's mic.
+//   node poc\voice\server.js          (or double-click poc\voice\start.bat)
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { spawn } = require('child_process');
+const actions = require('./actions');
+const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
+const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const FILES = { '/annyang.js': 'vendor/annyang.iife.min.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
+  ...Object.fromEntries(['familjen-grotesk-latin-wght-normal', 'atkinson-hyperlegible-next-latin-wght-normal', 'atkinson-hyperlegible-next-latin-wght-italic'].map((f) => [`/ui/fonts/${f}.woff2`, `ui/fonts/${f}.woff2`])) };
+const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+const LOG = path.join(__dirname, 'log.txt');
+const listeners = new Set();
+const server = http.createServer((req, res) => {
+  const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
+  if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
+  if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
+  if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
+  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write('\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command
+  // Only our own page knows the token, so other websites can't send commands.
+  if (req.method === 'POST' && req.url === '/say' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });
+    req.on('end', async () => {
+      let text; try { text = [].concat(JSON.parse(b).text).map((t) => String(t || '').slice(0, 1000)).filter(Boolean).slice(0, 5); } catch { return end(400, 'text/plain', 'bad'); }
+      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); const r = { n: s.n, ...(await s.done) }; // answers at once, so the next phrase is never held up
+      for (const c of listeners) c.write(JSON.stringify(r) + '\n');
+      fs.appendFile(LOG, `${new Date().toLocaleTimeString()} | ${text.join(' / ')} | ${r.id || 'no match'} | ${String(r.message).replace(/\s*\n\s*/g, ' / ').slice(0, 300)} | ${r.ms} ms\n`, () => {});
+    });
+    return;
+  }
+  end(404, 'text/plain', 'not found');
+});
+function browser() {
+  // Chrome unless you ask for Edge. Edge comes with Windows, so it is the fallback when Chrome is not installed.
+  const find = (rel) => [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map((d) => path.join(d, rel)).find((f) => fs.existsSync(f));
+  const CHROME = 'Google\\Chrome\\Application\\chrome.exe', EDGE = 'Microsoft\\Edge\\Application\\msedge.exe';
+  let edge = process.argv.includes('edge'), exe = find(edge ? EDGE : CHROME);
+  if (!exe && !edge) { edge = true; exe = find(EDGE); }
+  if (!exe) return console.log(`Open http://127.0.0.1:${PORT} in Chrome or Edge.`);
+  // Its own profile, so it keeps listening behind other windows and stays apart from your normal browser.
+  spawn(exe, [`--app=http://127.0.0.1:${PORT}/`, `--user-data-dir=${path.join(__dirname, edge ? 'edge-profile' : 'chrome-profile')}`, '--window-size=470,820', '--window-position=40,40', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], { detached: true, stdio: 'ignore' }).unref();
+}
+server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Ground Control is already running.' : e.message); process.exit(1); });
+server.listen(PORT, '127.0.0.1', async () => {
+  try { const i = await actions.init(); console.log(`Ground Control is ready: http://127.0.0.1:${PORT}  (${i.apps} apps found)\nPress Ctrl+C or close this window to stop.`); if (!process.env.VOICE_NO_BROWSER) browser(); }
+  catch (e) { console.error(e.message); process.exit(1); }
+});
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { actions.stop(); setTimeout(() => process.exit(0), 300); });
