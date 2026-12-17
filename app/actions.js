@@ -16,9 +16,70 @@ const line = (l) => l.split('\x1d').map((p, i) => i === 2 ? p : p.replace(/\s+/g
 const say = (m) => ask('say', String(m).split('\n').map(line).filter((l) => l.replace(/\x1d/g, '')).slice(0, 9).join('\x1f')).catch(() => {});
 
 // Commands from the main app that voice may run. Shutdown, restart and deleting files are not here.
-const ALLOWED = new Set(['set_volume', 'set_brightness', 'get_brightness', 'get_volume', 'mute', 'unmute', 'mute_toggle', 'lock_screen', 'save_screenshot', 'now_playing', 'get_date_time', 'get_battery', 'set_bluetooth', 'set_wifi', 'set_dark_mode', 'open_app', 'open_url', 'list_installed_apps']);
+const ALLOWED = new Set(['set_volume', 'set_brightness', 'get_brightness', 'get_volume', 'mute', 'unmute', 'mute_toggle', 'lock_screen', 'save_screenshot', 'now_playing', 'get_date_time', 'get_battery', 'set_bluetooth', 'set_wifi', 'set_dark_mode', 'open_app', 'open_url', 'list_installed_apps',
+  'set_do_not_disturb', 'keep_awake', 'stop_keep_awake', 'set_battery_saver', 'set_power_plan', 'mute_mic', 'unmute_mic', 'set_audio_output', 'list_audio_devices', 'open_settings_page', 'turn_off_display', 'lock_and_screen_off', 'cancel_shutdown',
+  'disk_space', 'memory_usage', 'cpu_usage', 'top_processes', 'uptime', 'network_status', 'public_ip', 'system_summary', 'temperatures', 'battery_health', 'start_screen_recording', 'stop_screen_recording',
+  // These change or delete something, so Windows does them only after a spoken "yes" (see confirm below).
+  'shutdown', 'restart', 'sleep', 'hibernate', 'sign_out', 'empty_recycle_bin', 'clear_temp_files']);
 const SHORTCUT = { show_desktop: 'win+d', restore_minimized: 'win+shift+m', snap_left: 'win+left', snap_right: 'win+right', move_window_next_monitor: 'win+shift+right', new_virtual_desktop: 'win+ctrl+d', next_virtual_desktop: 'win+ctrl+right', previous_virtual_desktop: 'win+ctrl+left', close_virtual_desktop: 'win+ctrl+f4' };
-async function run(id, args) { if (!ALLOWED.has(id)) return no('Not allowed in this test'); const r = await registry.run(id, args || {}, { source: 'voice-test' }); return { ...r, ok: r.ok, message: r.ok ? r.message : r.error }; }
+async function run(id, args, sure) {
+  if (!ALLOWED.has(id)) return no('Not allowed in this test');
+  let r = await registry.run(id, args || {}, { source: 'voice-test' });
+  if (r.needsConfirmation) { if (!sure) return confirmStep(r.message.replace(/^Confirm: /, '').replace(/\.$/, '').toLowerCase(), { id: 'run', cmd: id, args }); r = await registry.run(id, {}, { source: 'voice-test', confirmId: r.confirmId }); }
+  return { ...r, ok: r.ok, message: r.ok ? r.message : r.error };
+}
+// Asked out loud before it happens: the next "yes" within 20 seconds does it, anything else drops it.
+let pending = null;
+const confirmStep = (what, then) => { pending = { then, what, until: Date.now() + 20000 }; return ok(`Say "yes" to ${what}, or "cancel"`, { asked: true }); };
+
+// ---- Which app is in front ------------------------------------------------------------------------
+// Shortcuts mean different things in different apps, so some only run in the apps they are for.
+const IDES = ['code', 'code - insiders', 'cursor', 'windsurf', 'vscodium', 'codium', 'trae', 'kiro'], SHELLS = ['windowsterminal', 'wt', 'cmd', 'powershell', 'pwsh', 'conhost', 'openconsole', 'mintty', 'bash', 'wsl', 'alacritty', 'wezterm-gui', 'tabby', 'hyper', 'warp'];
+const GROUPS = { ide: new Set(IDES), shell: new Set(SHELLS), terminal: new Set([...SHELLS, ...IDES]), explorer: new Set(['explorer']), office: new Set(['winword', 'wordpad', 'outlook', 'olk', 'onenote', 'powerpnt']), lines: new Set([...IDES, 'notepad', 'notepad++', 'sublime_text']) };
+const GROUP_NAME = { ide: 'VS Code', shell: 'a terminal', terminal: 'a terminal or VS Code', explorer: 'File Explorer', office: 'Word or Outlook', lines: 'VS Code or Notepad', browser: 'a browser' };
+GROUPS.browser = new Set(['chrome', 'msedge', 'firefox', 'brave', 'opera', 'vivaldi', 'arc']);
+async function inGroup(g) { const w = await target().catch(() => null); if (!w) return { w, yes: false }; const not = g[0] === '!', set = GROUPS[not ? g.slice(1) : g]; return { w, yes: not ? !set.has(w.proc) : set.has(w.proc) }; }
+const elsewhere = (g) => no(g[0] === '!' ? 'That does not work in this app' : `That one is for ${GROUP_NAME[g]}. Click into it first, then say it again`);
+// In VS Code the keys must go to its terminal, not the file: the command palette moves there, and it is safe to run twice.
+async function toTerminal(w) { if (!GROUPS.ide.has(w.proc)) return; if (/terminal/i.test((await focused()).name || '')) return; await keys('ctrl+shift+p'); await nap(350); await write('Terminal: Focus Terminal'); await nap(300); await keys('enter'); await nap(500); }
+async function pressAll(combo, times, label) { const parts = String(combo).split(' '); for (let i = 0; i < parts.length; i++) { const r = await keys(parts[i], i === parts.length - 1 ? times : 1, label); if (i < parts.length - 1) await nap(60); else return r; } }
+async function shortcut(c, o = {}) { if (c.in) { const g = await inGroup(c.in); if (!g.yes) return c.else ? act(c.else, o) : elsewhere(c.in); if (c.term) await toTerminal(g.w); } return pressAll(c.combo, c.times, c.say); }
+async function keyType(c, o = {}) { // "go to line 40": the shortcut, the words, then Enter
+  if (c.in) { const g = await inGroup(c.in); if (!g.yes) return c.else ? act(c.else, o) : elsewhere(c.in); }
+  await pressAll(c.combo); await nap(c.wait ? 350 : 300); await write(c.text); if (c.enter) { await nap(c.wait || 250); await keys('enter'); } return ok(c.say || `Typed ${c.text}`);
+}
+// A command for the terminal in front: typed, then Enter. Ones that delete, publish or rewrite history are said back first.
+async function shell(c, o = {}) {
+  const w = await target().catch(() => null);
+  if (!w || !GROUPS.terminal.has(w.proc)) return no('Click into a terminal (or VS Code) first, then say it again');
+  if (c.risky && !o.sure) return confirmStep(`run "${c.cmd}"`, c);
+  await toTerminal(w);
+  if (c.again) { await keys('up'); await nap(120); await keys('enter'); return ok('Ran the last command again'); }
+  const text = c.clear ? (/mintty|bash|wsl/.test(w.proc) ? 'clear' : 'cls') : c.cmd;
+  await write(text); await nap(120); await keys('enter'); return ok(c.clear ? 'Cleared the terminal' : `Ran: ${text}`);
+}
+
+// ---- Small helpers: timers, sums, the date -------------------------------------------------------------
+const timers = [];
+const span = (secs) => { const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), x = Math.round(secs % 60); return [h && `${h} hour${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, x && `${x} second${x > 1 ? 's' : ''}`].filter(Boolean).join(' ') || '0 seconds'; };
+function ring(t) {
+  const words = `Time's up${t.what ? `: ${t.what}` : ''}`; let n = 0; const again = () => { say(words); if (++n < 3) setTimeout(again, 4000).unref(); }; again();
+  if (process.platform === 'win32') spawn('powershell.exe', ['-NoProfile', '-Command', '1..3 | % { [console]::beep(988,250); Start-Sleep -Milliseconds 120 }'], { windowsHide: true, stdio: 'ignore' }).on('error', () => {});
+}
+function timer(c) {
+  if (c.cancel) { const n = timers.length; for (const t of timers.splice(0)) clearTimeout(t.h); return ok(n ? `Cancelled ${n} timer${n > 1 ? 's' : ''}` : 'No timer is running'); }
+  if (c.left) return ok(timers.length ? timers.map((t) => `${t.what || 'Timer'}: ${span(Math.max(0, Math.round((t.end - Date.now()) / 1000)))} left`).join('\n') : 'No timer is running');
+  const t = { end: Date.now() + c.secs * 1000, what: c.what }; t.h = setTimeout(() => { timers.splice(timers.indexOf(t), 1); ring(t); }, c.secs * 1000); t.h.unref(); timers.push(t);
+  return ok(`Timer set for ${span(c.secs)}${c.what ? `: ${c.what}` : ''}`);
+}
+const nice = (n) => { const [whole, part] = String(Math.round(n * 1e6) / 1e6).split('.'); return whole.replace(/\B(?=(?:\d{3})+$)/g, ',') + (part ? `.${part}` : ''); };
+function calc({ a, op, b }) {
+  const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  if (op === '%') return ok(`${nice(a)}% of ${nice(b)} is ${nice((a / 100) * b)}`);
+  if (op === '/' && b === 0) return no("Can't divide by zero");
+  const r = { '+': a + b, '-': a - b, '*': a * b, '/': a / b }[op]; return ok(`${nice(a)} ${SIGN[op]} ${nice(b)} = ${nice(r)}`);
+}
+async function stamp(c) { const d = new Date(); const text = c.what === 'time' ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }); await target().catch(() => {}); await write(text); return ok(`Typed ${text}`); }
 
 // ---- The window and the keyboard -------------------------------------------------------
 async function target(look) { const w = ROW(await ask('target', look ? 'look' : ''), 'window'); return { id: w[1], proc: w[2].toLowerCase(), title: w[3], x: +w[4], y: +w[5], w: +w[6], h: +w[7], inside: w[8] === '1', mx: +w[9], my: +w[10] }; }
@@ -127,9 +188,9 @@ async function openTitle(said) { const pairs = (await windows()).flatMap((w) => 
 const exactOnScreen = async (T, view = new View()) => { if (!T || (T.text && norm(T.text).length < 2)) return null; const els = R.prep(await view.ui()).filter((e) => e.kind === 'front' || e.kind === 'popup'); const f = T.nth !== undefined || T.rel || T.region ? await R.find(els, T, view.opts()) : null; if (f) return f.sure && f.items.length ? f.items : null; const hit = R.ranked(els, T, { icons: false }).filter((x) => x.s >= 95 && CLICKABLE.has(x.e.type)).map((x) => x.e); return hit.length ? R.merge(hit) : null; };
 const opener = (e) => clicker({ count: /^(ListItem|DataItem)$/.test(e.type) && /explorer/.test(e.proc || '') ? 2 : 1 })(e); // files and desktop icons need a double click
 const each = async (items, act) => { if (items.length === 1 || (items.every((e) => /explorer/.test(e.proc || '') && e.k === items[0].k) && items.some((e) => e.type === 'TreeItem'))) return act(items[0]); /* the same folder in the list and the side pane */ await number(items.slice(0, 40), act); return ok(`${items.length} matches: say a number`, { asked: true }); };
-async function open({ name, target: T }) {
+async function open(c) { const { name, target: T } = c;
   const key = norm(name).replace(/ (?:folder|app)$/, ''); const a = !T || T.nth === undefined && !T.rel && !T.region ? R.app(apps, name) : null; const exact = a && squash(a) === squash(name);
-  if (exact) return openApp(a); const on = await exactOnScreen(T); if (on) return each(on, opener); if (a) return openApp(a); if (FOLDERS[key]) return folder(key);
+  if (exact) return openApp(a); const on = await exactOnScreen(T); if (on) return each(on, opener); if (c.settings) return run('open_settings_page', { page: c.settings }); if (a) return openApp(a); if (FOLDERS[key]) return folder(key);
   const s = site(name); if (s) return visit(s, true); const t = await openTitle(name); if (t) return t; return locate(T, opener);
 }
 async function switchTo({ name, target: T }) { const a = await windowsOf(name); if (a.name) return focus(a.list[0], a.name); const t = await openTitle(name); if (t) return t; const tab = await tabNamed(name); if (tab) return tab; const app = R.app(apps, name); if (app) return openApp(app); const s = site(name); if (s) return visit(s, true); return T ? scrollTo({ target: T, dir: 'down' }) : no(`"${name}" isn't open`); } // "show the comments"
@@ -327,11 +388,11 @@ const COOKIES = { true: ['Accept all', 'Accept all cookies', 'Accept cookies', '
 const held = new Set();
 async function play(c, o) { const T = c.target; const v = new View(); const on = await v.find(T.text && T.nth === undefined && !T.rel ? { text: 'play ' + T.text, full: 'play ' + T.full } : T, false); if (on.sure && on.items.length === 1) return clicker({})(on.items[0]); return locate(T, clicker({}), o); }
 const DO = {
-  key: (c) => keys(c.combo, c.times, c.say), digit: (c) => (showing() && c.times === 1 ? DO.pick({ n: c.n }) : keys(String(c.n), c.times)),
+  key: shortcut, keytype: keyType, shell, timer, calc, stamp, confirm: (c) => confirmStep(c.ask, c.then), digit: (c) => (showing() && c.times === 1 ? DO.pick({ n: c.n }) : keys(String(c.n), c.times)),
   click: (c, o) => { if (c.strict) return locate(c.target, clicker(c), { ...o, quick: true, exact: true }); const also = c.also || c.else; return locate(c.target, clicker(c), { ...o, exact: c.target.exact, quick: c.target.exact, else: also ? () => (c.also ? locate(c.also, clicker(c), o) : act(c.else, o)) : null }); },
   pick: async (c, o) => { if (showing()) { const e = shown.items[c.n - 1], g = shown.grid, a = shown.act; if (!e) return no(`There is no number ${c.n}`); if (g && e.w > 40 && !c.final) { await ask('move', Math.round(e.x + e.w / 2), Math.round(e.y + e.h / 2)); await grid(e, a); return ok('Say another number, or "click"', { asked: true }); } return a(e); } if (c.bare) return no('No numbers are showing'); const said = String(c.said || c.n); const view = new View(); for (const t of [said, String(c.n)]) { const f = await view.find({ text: t, full: t }, t === said); if (f.sure && f.items.length) return each(f.items, clicker({})); } return no(`Can't see "${said}" on screen`); },
-  yes: async () => { if (showing() && shown.guess) return shown.act(shown.items[0]); const b = await named(['Yes'], { deep: false }); return b && b.length === 1 ? clicker({})(b[0]) : no('Nothing to say yes to'); },
-  cancel: async () => { if (shown) { await clear(); return ok('Cleared'); } const b = await named(['Cancel'], { deep: false }); return b && b.length === 1 ? clicker({})(b[0]) : ok('Cleared'); }, clear: async () => { await clear(); return ok('Cleared'); },
+  yes: async (c, o = {}) => { if (pending) { const p = pending; pending = null; if (p.until > Date.now()) return act(p.then, { ...o, sure: true }); } if (showing() && shown.guess) return shown.act(shown.items[0]); const b = await named(['Yes'], { deep: false }); return b && b.length === 1 ? clicker({})(b[0]) : no('Nothing to say yes to'); },
+  cancel: async () => { if (pending) { pending = null; return ok('Cancelled. Did nothing'); } if (shown) { await clear(); return ok('Cleared'); } const b = await named(['Cancel'], { deep: false }); return b && b.length === 1 ? clicker({})(b[0]) : ok('Cleared'); }, clear: async () => { await clear(); return ok('Cleared'); },
   numbers: async () => { const v = new View(); const items = R.merge((await v.all()).filter((e) => (CLICKABLE.has(e.type)) && (e.kind === 'front' || e.kind === 'popup'))).slice(0, 150); if (!items.length) return no('Nothing to number here'); await number(items, clicker({})); return ok(`${items.length} numbers: say one`, { asked: true }); },
   grid: async () => { await grid(await area('window'), clicker({})); return ok('Say a number to zoom in, then "click"', { asked: true }); },
   hover: (c, o) => locate(c.target, async (e) => { await clear(); await ask('move', ...at(e)); return ok(`Mouse on "${label(e)}"`); }, o), mousemove: async (c) => { const p = ROW(await ask('cursor'), 'cursor'), d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[c.dir]; await ask('move', +p[1] + d[0] * c.px, +p[2] + d[1] * c.px); return ok(`Mouse ${c.dir}`); },
@@ -345,12 +406,13 @@ const DO = {
   dismiss, cookies: async (c) => { const b = await named(COOKIES[c.yes]); return b ? clicker({})(b[0]) : no("Can't see a cookie button"); }, skipbtn: async (c) => { const { w, e } = await playerButton(SKIPS[c.what], [], (b) => b[0]); if (e) return clicker({})(e); return (await playerKey(w, c.what, `Skipped the ${c.what}`)) || no(`No skip ${c.what} button yet`); },
   media, seek, speed, playeroption: playerOption, playerswitch: playerSwitch, playerinfo: playerInfo, scroll, edge, scrollto: scrollTo, autoscroll: async (c) => { await over({}); stopAuto(); auto = { dir: c.dir, ms: 600 }; const step = () => ask('wheel', auto && auto.dir === 'up' ? 1 : -1).catch(() => stopAuto()); auto.t = setInterval(step, auto.ms); return ok('Scrolling. Say "stop"'); },
   stop: async () => { halt = true; return stopAuto() ? ok('Stopped') : ok('Stopped'); }, toggle, set: setValue, nudge, expand, wait: async (c) => { await nap(c.secs * 1000); return halt ? no('Stopped') : ok(`Waited ${c.secs} seconds`); },
-  run: (c) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }
+  run: (c, o = {}) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args, o.sure)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }
 };
 const KEEPS = new Set(['pick', 'digit', 'yes', 'cancel', 'clear', 'click', 'run', 'scroll', 'nudge', 'wait']); // everything else puts the numbers away first
 function act(c, o = {}) { if (!DO[c.id]) return no('Not in this test'); return DO[c.id](c, o); }
 async function doOne(c, o) {
   if (c.id !== 'stop' && c.id !== 'autoscroll') stopAuto(); if (c.id === 'click' && c.target && c.target.here && shown && shown.grid) { const a = shown.act, g = shown.grid; return a({ ...g, cx: g.x + g.w / 2, cy: g.y + g.h / 2, type: 'Spot', name: 'that spot' }); }
+  if (!['yes', 'cancel'].includes(c.id)) pending = null; // a confirmation is only for the very next thing said
   if (!KEEPS.has(c.id)) await clear(); return act(c, o);
 }
 
@@ -396,5 +458,5 @@ async function runJob({ text, cmds, rest }) {
 }
 const handle = (heard) => submit(heard).done;
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
-function stop() { stopAuto(); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
+function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
 module.exports = { init, stop, handle, submit, understand, spoken, windows, appOf, View, ALLOWED, DO, ask };

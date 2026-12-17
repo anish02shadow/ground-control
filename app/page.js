@@ -44,7 +44,7 @@ function parts(phrase) {
     target(t.to);
   };
   for (const a of acts) {
-    if (['type', 'search', 'find'].includes(a.id) && a.text) mark(a.text, 'text');
+    if (['type', 'search', 'find', 'keytype'].includes(a.id) && a.text) mark(a.text, 'text');
     if (a.field) mark(a.field, 'where');
     if (a.site) mark(a.site, 'where');
     if (a.dir) mark(a.dir, 'way');

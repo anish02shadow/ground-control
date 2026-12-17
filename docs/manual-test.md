@@ -66,3 +66,59 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] "wait 3 seconds then press Enter", then quickly "stop": nothing is pressed.
 - [ ] "press a", "press b", then "cancel that": only a is pressed.
 - [ ] "what's in the queue" while something waits.
+
+## Windows, screen and settings
+
+- [ ] "snap to the top left corner" and "move this window to the left monitor" (needs two screens).
+- [ ] "turn on the magnifier", then "magnifier off".
+- [ ] "take a screenshot of this window": the clipboard holds just that window.
+- [ ] "start screen recording", then "stop screen recording": a video lands in Videos.
+- [ ] "open bluetooth settings" and "turn on night light" open the right Settings page.
+- [ ] "turn on do not disturb", then "turn off do not disturb".
+- [ ] "keep the laptop awake for 2 hours", then "let the laptop sleep".
+- [ ] "turn on battery saver" (on battery), "mute the laptop mic", "unmute the laptop mic".
+- [ ] "switch audio to headphones" with headphones plugged in, then "list audio devices".
+
+## Things that ask "yes" first
+
+- [ ] "empty the recycle bin": it says what it will do. Say "no": the bin is untouched. Say it again, then "yes": the bin is empty.
+- [ ] "restart the laptop", then "cancel": nothing happens. Say "yes" a minute later: still nothing (the question has expired).
+- [ ] "put the laptop to sleep", then "yes": it sleeps.
+- [ ] In File Explorer, select a test file and say "delete permanently": Windows asks, say "yes".
+- [ ] In a terminal, "run git push": it reads the command back and waits for "yes".
+
+## Laptop questions
+
+- [ ] "how much disk space is left", "check memory usage", "what's using the cpu".
+- [ ] "what's my ip address", "how long has the laptop been on", "how's the battery health".
+
+## Browser, files and writing
+
+- [ ] In Chrome or Edge: "show the bookmarks bar", "view page source", "clear browsing data", "reset the zoom".
+- [ ] In File Explorer: "search this folder for invoice", "open a terminal here", "open this folder in VS Code".
+- [ ] In Notepad: "type today's date", "type the time", "select the next 3 words", "delete the next word".
+- [ ] In Word: "center the text", "bullet list", "insert a link". Said in Notepad instead, it asks you to click into Word first.
+
+## VS Code
+
+- [ ] "open the command palette", "go to file app dot js", "go to line 42", "go to symbol render".
+- [ ] "go to definition", "find all references", "rename symbol" on a function name.
+- [ ] "open the terminal" (focus moves to the terminal panel), "new terminal", "toggle the sidebar".
+- [ ] "search the project for TODO", "open source control", "start debugging", "toggle breakpoint", "step over".
+- [ ] "comment this line", "format the document", "move this line up", "select all occurrences", "fold all".
+- [ ] Said in Chrome, "go to definition" says it is for VS Code and presses nothing.
+
+## Terminal and git
+
+- [ ] In Windows Terminal inside a git folder: "git status", "git pull", "show the git log".
+- [ ] "commit with message fix login and signup": the whole message, "and" included, is in the commit.
+- [ ] "create a branch called feature login", "switch to branch main", "list branches".
+- [ ] "npm install", "npm run dev", then "stop the server": Ctrl+C stops it. "run that again" starts it again.
+- [ ] "run python app dot py" types `python app.py`. "clear the terminal" clears it.
+- [ ] With VS Code focused on the editor, "git status" first moves to the VS Code terminal, then runs.
+
+## Timers and sums
+
+- [ ] "set a timer for 1 minute": after a minute it says "Time's up" and beeps.
+- [ ] "remind me in 2 minutes to stretch", "how much time is left on the timer", "cancel the timer".
+- [ ] "what's 15 percent of 80" says 12. "what is 1250 divided by 4" says 312.5.

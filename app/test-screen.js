@@ -9,7 +9,7 @@ const K = (combo, times = 1) => `keys ${comboToVks(combo).join(',')} x${times}`;
 
 // A scene: the window, the cursor, what has keyboard focus, and the elements. "show" elements appear only while the
 // pointer is over the player (as YouTube's controls do); "below" elements are scrolled out of sight until scrolled to.
-function scene({ proc = 'chrome', title = 'Lofi beats - YouTube', els = [], show = [], below = [], typing = false, focusable = true }) {
+function scene({ proc = 'chrome', title = 'Lofi beats - YouTube', els = [], show = [], below = [], typing = false, focusable = true, focusName = '' }) {
   const W = { x: 0, y: 0, w: 1280, h: 800 }, did = []; let mouse = { x: 1270, y: 790 }, focusOnText = typing, scrolled = false;
   const player = els.find((e) => /player/i.test(e.name)) || null;
   const over = () => player && mouse.x >= player.x && mouse.x < player.x + player.w && mouse.y >= player.y && mouse.y < player.y + player.h;
@@ -25,7 +25,8 @@ function scene({ proc = 'chrome', title = 'Lofi beats - YouTube', els = [], show
       const base = hidden ? ids.length - list.length : 0;
       return [['win', '0', '1', 'front', proc, title, W.x, W.y, W.w, W.h].map(String), ...list.map((e, i) => row(e, base + i, hidden))];
     }
-    if (op === 'focused') return [['focused', focusOnText ? 'Edit' : 'Document', focusOnText ? '1' : '0', '']];
+    if (op === 'focused') return [['focused', focusOnText ? 'Edit' : 'Document', focusOnText ? '1' : '0', focusName]];
+    if (op === 'type') { did.push(`type ${Buffer.from(a[0], 'base64').toString('utf8')}`); return []; }
     if (op === 'focusel') { const e = ids[+a[0]]; if (focusable && e === player) { focusOnText = false; did.push('focus player'); return []; } throw new Error('no'); }
     if (op === 'move') { mouse = { x: +a[0], y: +a[1] }; return []; }
     if (op === 'click') { const e = [...ids].reverse().find((x) => +a[0] >= x.x && +a[0] < x.x + x.w && +a[1] >= x.y && +a[1] < x.y + x.h); did.push(`click ${e ? e.name : a[0] + ',' + a[1]}`); return []; }
@@ -71,6 +72,53 @@ const run = async (said, sc) => { helper.ask = sc.ask; const c = P.parse(said); 
   // ---- Things scrolled out of sight ----
   s = scene({ title: 'Settings', proc: 'chrome', els: [], below: [{ type: 'Button', name: 'Delete account', x: 300, y: 700, w: 160, h: 36 }] }); out = await run('click Delete account', s);
   eq(out.did, ['scroll to Delete account', 'click Delete account'], 'a button below the fold is scrolled to, then clicked');
+
+  // ---- Shortcuts that belong to one kind of app ----
+  const T = (t) => `type ${t}`;
+  s = scene({ proc: 'code', title: 'parse.js - ground-control - Visual Studio Code' }); out = await run('toggle the sidebar', s); eq(out.did, [K('ctrl+b')], 'VS Code: side bar');
+  s = scene({ proc: 'winword', title: 'Report.docx - Word' }); out = await run('toggle the sidebar', s); eq([out.r.ok, out.did, /VS Code/.test(out.r.message)], [false, [], true], 'not in VS Code: says so and presses nothing (Ctrl+B would make text bold)');
+  s = scene({ proc: 'code' }); out = await run('close all editors', s); eq(out.did, [K('ctrl+k'), K('ctrl+w')], 'a two-step shortcut');
+  s = scene({ proc: 'notepad', title: 'notes.txt - Notepad' }); out = await run('go to line 42', s); eq(out.did, [K('ctrl+g'), T('42'), K('enter')], 'go to line in Notepad');
+  s = scene({ proc: 'code' }); out = await run('go to file parse dot js', s); eq(out.did, [K('ctrl+p'), T('parse.js'), K('enter')], 'quick open with a spoken dot');
+  s = scene({ proc: 'code' }); out = await run('search the project for TODO', s); eq(out.did, [K('ctrl+shift+f'), T('TODO'), K('enter')], 'search in files');
+  s = scene({ proc: 'explorer', title: 'Downloads - File Explorer' }); out = await run('open terminal here', s); eq(out.did, [K('ctrl+l'), T('wt -d .'), K('enter')], 'a terminal in the open folder');
+  s = scene({ proc: 'explorer', title: 'Downloads - File Explorer' }); out = await run('open this folder in vs code', s); eq(out.did, [K('ctrl+l'), T('code .'), K('enter')], 'the open folder in VS Code');
+  s = scene({ proc: 'chrome', title: 'News - Google Chrome' }); out = await run('show the bookmarks bar', s); eq(out.did, [K('ctrl+shift+b')], 'browser bookmarks bar');
+  s = scene({ proc: 'notepad', title: 'notes.txt - Notepad' }); out = await run('new file', s); eq(out.did, [K('ctrl+n')], 'new file');
+  s = scene({ proc: 'explorer', title: 'Downloads - File Explorer' }); out = await run('new file', s); eq([out.r.ok, out.did], [false, []], 'new file in File Explorer would open a window instead: says so');
+  s = scene({ proc: 'explorer', title: 'Downloads - File Explorer' }); out = await run('delete it permanently', s); eq([out.did, /say "yes"/.test(out.r.message)], [[K('shift+delete')], true], 'delete for good: Windows asks, and the caption says to answer "yes"');
+  s = scene({ proc: 'chrome' }); out = await run('delete it permanently', s); eq([out.r.ok, out.did], [false, []], 'delete for good only in File Explorer');
+  // ---- Terminals ----
+  s = scene({ proc: 'windowsterminal', title: 'PowerShell' }); out = await run('git status', s); eq(out.did, [T('git status'), K('enter')], 'a git command is typed and run');
+  s = scene({ proc: 'windowsterminal', title: 'PowerShell' }); out = await run('run npm run build dash dash watch', s); eq(out.did, [T('npm run build --watch'), K('enter')], 'spoken dashes');
+  s = scene({ proc: 'windowsterminal', title: 'PowerShell' }); out = await run('commit with message fix the login and logout buttons', s); eq(out.did, [T('git commit -m "Fix the login and logout buttons"'), K('enter')], 'a commit message keeps its "and"');
+  s = scene({ proc: 'code', focusName: '' }); out = await run('run npm test', s); eq(out.did, [K('ctrl+shift+p'), T('Terminal: Focus Terminal'), K('enter'), T('npm test'), K('enter')], 'VS Code: moves to its terminal first');
+  s = scene({ proc: 'code', focusName: 'Terminal 1, powershell' }); out = await run('run npm test', s); eq(out.did, [T('npm test'), K('enter')], 'VS Code: already in the terminal');
+  s = scene({ proc: 'chrome' }); out = await run('run npm test', s); eq([out.r.ok, out.did], [false, []], 'no terminal in front: types nothing');
+  s = scene({ proc: 'windowsterminal' }); out = await run('stop the server', s); eq(out.did, [K('ctrl+c')], 'stop a running command');
+  s = scene({ proc: 'cmd' }); out = await run('clear the terminal', s); eq(out.did, [T('cls'), K('enter')], 'clear the terminal');
+  s = scene({ proc: 'windowsterminal' }); out = await run('run that again', s); eq(out.did, [K('up'), K('enter')], 'run the last command again');
+  // ---- Said back first: deleting, publishing, power ----
+  const reg = require('../lib/commands'), realRun = reg.run, ran = []; reg.run = async (id, args, o = {}) => { if (['shutdown', 'empty_recycle_bin'].includes(id) && !o.confirmId) return { ok: true, needsConfirmation: true, confirmId: 'c1', message: `Confirm: ${id === 'shutdown' ? 'Shut down the laptop.' : 'Empty the Recycle Bin.'}` }; ran.push(o.confirmId ? `confirmed ${o.confirmId}` : id); return { ok: true, message: 'done' }; };
+  s = scene({ proc: 'windowsterminal' }); helper.ask = s.ask; let r = await A.handle('git push');
+  eq([s.did, /Say "yes" to run "git push"/.test(r.message)], [[], true], 'git push waits for a spoken yes');
+  r = await A.handle('yes'); eq(s.did, [T('git push'), K('enter')], 'then "yes" runs it');
+  s = scene({ proc: 'windowsterminal' }); helper.ask = s.ask; await A.handle('run rm -rf build'); r = await A.handle('cancel'); eq([s.did, r.message], [[], 'Cancelled. Did nothing'], 'deleting files: "cancel" does nothing');
+  s = scene({ proc: 'windowsterminal' }); helper.ask = s.ask; await A.handle('run del notes.txt'); await A.handle('scroll down'); r = await A.handle('yes'); eq([s.did.some((x) => /^type/.test(x)), r.ok], [false, false], 'a yes after something else said does not run the old command');
+  s = scene({ proc: 'chrome' }); helper.ask = s.ask; r = await A.handle('shut down the laptop'); eq([ran, /Say "yes" to shut down the laptop/.test(r.message)], [[], true], 'shutting down is said back first');
+  r = await A.handle('yes'); eq(ran, ['confirmed c1'], 'and runs only after "yes"');
+  ran.length = 0; r = await A.handle('empty the recycle bin'); r = await A.handle('no'); eq([ran, r.message], [[], 'Cancelled. Did nothing'], '"no" cancels emptying the Recycle Bin');
+  r = await A.handle('turn on do not disturb'); eq(ran, ['set_do_not_disturb'], 'do not disturb needs no yes');
+  reg.run = realRun;
+  // ---- Helpers that need no app ----
+  s = scene({}); helper.ask = s.ask; r = await A.handle('what is 12 times 7'); eq(r.message, '12 × 7 = 84', 'times');
+  r = await A.handle("what's 15 percent of 80"); eq(r.message, '15% of 80 is 12', 'percent of');
+  r = await A.handle('what is 1250 divided by 4'); eq(r.message, '1,250 ÷ 4 = 312.5', 'divided by');
+  r = await A.handle('set a timer for 5 minutes'); eq(r.message, 'Timer set for 5 minutes', 'timer');
+  r = await A.handle('remind me in 1 hour to call mom'); eq(r.message, 'Timer set for 1 hour: call mom', 'reminder');
+  r = await A.handle('how much time is left on the timer'); eq(/Timer: 5 minutes left|Timer: 4 minutes 59 seconds left/.test(r.message) && /call mom: (?:1 hour|59 minutes)/.test(r.message), true, 'time left');
+  r = await A.handle('cancel the timer'); eq(r.message, 'Cancelled 2 timers', 'cancel timers');
+  s = scene({ proc: 'notepad' }); helper.ask = s.ask; r = await A.handle("type today's date"); eq([s.did.length, /^type \S/.test(s.did[0] || '')], [1, true], 'types the date');
 
   // ---- Every phrase the app and the website list is understood and has something that carries it out ----
   global.window = {}; require('./phrases.js');

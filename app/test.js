@@ -4,7 +4,7 @@ const P = require('./parse'), R = require('./resolve'), A = require('./actions')
 let bad = 0, n = 0; const eq = (got, want, what) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', what, '\n   want', JSON.stringify(want), '\n   got ', JSON.stringify(got)); } };
 // A command written short: "click gear:icon < beside Search", "key ctrl+c", "seek at=300"
 const T = (t) => { if (!t) return '?'; if (t.here) return 'HERE'; if (t.place) return `PLACE ${t.place.x},${t.place.y} ${t.place.of}`; if (t.xy) return `XY ${t.xy}`; if (t.off) return `${t.px}px ${t.off} of ${T(t.to)}`; return [t.most && t.most + 'most', t.nth !== undefined && '#' + t.nth, t.color, t.text, t.kind && ':' + t.kind, t.region && '@' + t.region, t.zone && '@' + t.zone, t.rel && `< ${t.rel} ${T(t.to)}`].filter(Boolean).join(' '); };
-const S = (c) => { const x = { ...c }; delete x.id; delete x.say; const out = [c.id]; for (const k of ['target', 'from', 'to', 'over']) if (x[k] && typeof x[k] === 'object') { out.push((k === 'target' ? '' : k + '=') + T(x[k])); delete x[k]; } if (x.else) { out.push('else=' + S(x.else)); delete x.else; } if (x.of) { out.push(x.of.map(S).join(' + ')); delete x.of; } for (const k of ['said', 'option', 'whole', 'strict', 'literal', 'also', 'names', 'icon']) delete x[k]; if (c.id === 'key') { out.push(x.combo + (x.times > 1 ? ' x' + x.times : '')); delete x.combo; delete x.times; } if (c.id === 'click' && x.count === 2) { out.push('double'); delete x.count; } if (c.id === 'run') { out.push(x.cmd, ...Object.values(x.args)); delete x.cmd; delete x.args; } if (['open', 'goto', 'play', 'choose'].includes(c.id)) { delete x.name; delete x.text; } for (const [k, v] of Object.entries(x)) if (v !== undefined && v !== false && !(k === 'times' && v === 1)) out.push(`${k}=${v}`); return out.join(' '); };
+const S = (c) => { const x = { ...c }; delete x.id; delete x.say; const out = [c.id]; for (const k of ['target', 'from', 'to', 'over']) if (x[k] && typeof x[k] === 'object') { out.push((k === 'target' ? '' : k + '=') + T(x[k])); delete x[k]; } if (x.else) { out.push('else=' + S(x.else)); delete x.else; } if (x.then) { out.push('then=' + S(x.then)); delete x.then; } if (x.of) { out.push(x.of.map(S).join(' + ')); delete x.of; } for (const k of ['said', 'option', 'whole', 'strict', 'literal', 'also', 'names', 'icon']) delete x[k]; if (c.id === 'key') { out.push(x.combo + (x.times > 1 ? ' x' + x.times : '')); delete x.combo; delete x.times; } if (c.id === 'click' && x.count === 2) { out.push('double'); delete x.count; } if (c.id === 'run') { out.push(x.cmd, ...Object.values(x.args)); delete x.cmd; delete x.args; } if (['open', 'goto', 'play', 'choose'].includes(c.id)) { delete x.name; delete x.text; } for (const [k, v] of Object.entries(x)) if (v !== undefined && v !== false && !(k === 'times' && v === 1)) out.push(`${k}=${v}`); return out.join(' '); };
 const sig = (t) => { const c = P.parse(t); return c && c.map(S).join(' ; '); };
 
 const SAY = `
@@ -192,7 +192,7 @@ clear the search box | clearfield
 new line | key enter
 scratch that | scratch
 select all | key ctrl+a
-select last 3 words | key shift+ctrl+left x3
+select last 3 words | key ctrl+shift+left x3
 select this word | edit what=select word
 delete last word | key ctrl+backspace
 delete last two words | key ctrl+backspace x2
@@ -364,6 +364,196 @@ do you know | null
 tomorrow and then | null
 1 2 Sal bad dekhenge | null
 hello everyone I am using | null
+# more everyday and developer commands
+snap to the top left | seq run snap_left + key win+up
+snap the window to the bottom right corner | seq run snap_right + key win+down
+move the window to the left monitor | key win+shift+left
+open widgets | key win+w
+open the notification center | key win+a
+turn on the magnifier | key win+=
+magnifier off | key win+esc
+take a screenshot of this window | key alt+printscreen
+record the screen | run start_screen_recording
+stop recording | run stop_screen_recording
+open the recycle bin | folder name=recycle bin
+empty the recycle bin | confirm then=run empty_recycle_bin ask=empty the Recycle Bin. The files in it are deleted for good
+clean up temp files | confirm then=run clear_temp_files ask=delete temporary files older than a day
+shut down the laptop | confirm then=run shutdown ask=shut down the laptop
+turn off the computer | confirm then=run shutdown ask=shut down the laptop
+restart the laptop | confirm then=run restart ask=restart the laptop
+reboot | confirm then=run restart ask=restart the laptop
+put the laptop to sleep | confirm then=run sleep ask=put the laptop to sleep
+hibernate | confirm then=run hibernate ask=hibernate the laptop
+sign out of windows | confirm then=run sign_out ask=sign out of Windows. Unsaved work in open apps may be lost
+cancel the shutdown | run cancel_shutdown
+turn off the screen | run turn_off_display
+lock and turn off the screen | run lock_screen ; run turn_off_display
+turn on do not disturb | run set_do_not_disturb true
+do not disturb off | run set_do_not_disturb false
+silence notifications | run set_do_not_disturb true
+keep the laptop awake | run keep_awake 60
+keep it awake for 2 hours | run keep_awake 120
+let the laptop sleep | run stop_keep_awake
+turn on battery saver | run set_battery_saver true
+battery saver off | run set_battery_saver false
+switch to performance mode | run set_power_plan performance
+mute the laptop microphone | run mute_mic
+unmute the laptop mic | run unmute_mic
+switch to headphones | run set_audio_output head
+switch audio to speakers | run set_audio_output speaker
+list audio devices | run list_audio_devices
+open wifi settings | open wifi settings settings=wifi
+open bluetooth settings | open bluetooth settings settings=bluetooth
+open display settings | open display settings settings=display
+open night light settings | open night light settings settings=night_light
+turn on night light | run open_settings_page night_light
+open windows update settings | open windows update settings settings=windows_update
+open sound settings | open sound settings settings=sound
+how much storage is left | run disk_space
+how much memory is used | run memory_usage
+what's the cpu usage | run cpu_usage
+what's using my cpu | run top_processes
+why is my laptop so slow | run top_processes
+how long has the laptop been on | run uptime
+am i connected to the internet | run network_status
+what's my ip address | run public_ip
+how is my laptop doing | run system_summary
+how hot is the laptop | run temperatures
+battery health | run battery_health
+what's the volume | run get_volume
+show the bookmarks bar | key else=switch bookmarks :field name=bookmarks bar ctrl+shift+b in=browser
+show my bookmarks | key else=switch bookmarks name=bookmarks ctrl+shift+o in=browser
+view page source | key ctrl+u in=browser
+go to the home page | key else=goto home page alt+home in=browser
+stop loading | key esc
+clear browsing data | key else=clearfield field=browsing data ctrl+shift+delete in=browser
+zoom to 100% | key ctrl+0
+open extensions | key else=url url=chrome://extensions fresh=true ctrl+shift+x in=ide
+search this folder for invoices | keytype else=search text=this folder for invoices combo=ctrl+e text=invoices in=explorer enter=true
+open terminal here | keytype else=open terminal here combo=ctrl+l text=wt -d . in=explorer enter=true
+open command prompt here | keytype else=open command prompt here combo=ctrl+l text=cmd in=explorer enter=true
+open this folder in vs code | keytype else=open folder :folder < in vs code combo=ctrl+l text=code . in=explorer enter=true
+show the preview pane | key else=switch preview pane name=preview pane alt+p in=explorer
+type today's date | stamp what=date
+type the time | stamp what=time
+select to the end of the line | key shift+end
+select to the start of the line | key shift+home
+select the next 3 words | key ctrl+shift+right x3
+select the previous line | key shift+up
+select 2 lines | key shift+down x2
+move 3 words left | key ctrl+left x3
+go right one word | key ctrl+right
+delete the next word | key ctrl+delete
+delete the last 3 words | key ctrl+backspace x3
+center the text | key ctrl+e in=office
+align left | key ctrl+l in=office
+bullet list | key ctrl+shift+l in=office
+change the case | key shift+f3 in=office
+insert link | key ctrl+k in=office
+open the command palette | key else=open command palette ctrl+shift+p in=ide
+command palette reload window | keytype combo=ctrl+shift+p text=reload window in=ide enter=true
+run vs code command reload window | keytype else=open vs code command reload :app combo=ctrl+shift+p text=reload window in=ide enter=true
+run command npm test | shell cmd=npm test
+quick open | key ctrl+p in=ide
+go to file parse dot js | keytype else=goto parse dot js :file combo=ctrl+p text=parse.js in=ide enter=true wait=600
+go to line 42 | keytype else=goto line 42 combo=ctrl+g text=42 in=lines enter=true
+line 120 | keytype combo=ctrl+g text=120 in=lines enter=true
+go to the function handle click | keytype else=goto function handle click combo=ctrl+shift+o text=handle click in=ide enter=true wait=700
+go to definition | key else=goto definition f12 in=ide
+peek definition | key alt+f12 in=ide
+find all references | key else=find text=all references shift+f12 in=ide
+rename this variable | key f2 in=ide
+open terminal | keytype else=open terminal combo=ctrl+shift+p text=Terminal: Focus Terminal in=ide enter=true
+toggle the terminal | key ctrl+\` in=ide
+new terminal | key else=key else=open terminal ctrl+shift+t in=shell ctrl+shift+\` in=ide
+toggle the sidebar | key ctrl+b in=ide
+show the explorer panel | key else=switch explorer panel name=explorer panel ctrl+shift+e in=ide
+search the project for TODO | keytype else=search text=the project for TODO combo=ctrl+shift+f text=TODO in=ide enter=true
+find in files user id | keytype else=find text=in files user id combo=ctrl+shift+f text=user id in=ide enter=true
+open source control | key else=open source :button ctrl+shift+g in=ide
+show the problems | key else=switch problems name=problems ctrl+shift+m in=ide
+next error | key f8 in=ide
+previous error | key shift+f8 in=ide
+start debugging | key else=open debugging f5 in=ide
+run without debugging | key else=open without debugging ctrl+f5 in=ide
+stop debugging | key shift+f5 in=ide
+step over | key f10 in=ide
+step into | key f11 in=ide
+step out | key shift+f11 in=ide
+add a breakpoint | key f9 in=ide
+continue debugging | key f5 in=ide
+comment out this line | key ctrl+/ in=ide
+uncomment | key ctrl+/ in=ide
+format the document | key shift+alt+f in=ide
+split the editor | key ctrl+\\ in=ide
+close all editors | key ctrl+k ctrl+w in=ide
+save all | key ctrl+k s in=ide
+move this line up | key alt+up in=ide
+copy this line down | key shift+alt+down in=ide
+delete this line | edit what=delete line
+add a cursor below | key ctrl+alt+down in=ide
+select the next match | key else=choose next match ctrl+d in=ide
+select all occurrences | key else=choose all occurrences ctrl+shift+l in=ide
+fold all | key else=expand all ctrl+k ctrl+0 in=ide
+unfold all | key else=expand all open=true ctrl+k ctrl+j in=ide
+fold this block | key else=expand block ctrl+shift+[ in=ide
+quick fix | key ctrl+. in=ide
+show suggestions | key else=switch suggestions :option name=suggestions ctrl+space in=ide
+toggle word wrap | key alt+z in=ide
+zen mode | key ctrl+k z in=ide
+markdown preview | key ctrl+shift+v in=ide
+open vs code settings | key else=open vs code settings ctrl+, in=ide
+keyboard shortcuts | key ctrl+k ctrl+s in=ide
+new file | key ctrl+n in=!explorer
+open folder | key else=open folder :folder ctrl+k ctrl+o in=ide
+reopen closed editor | key ctrl+shift+t in=ide
+focus the editor | key else=switch name=editor ctrl+1 in=ide
+run the build task | key else=open build task ctrl+shift+b in=ide
+next change | key alt+f5 in=ide
+git status | shell cmd=git status
+git pull | shell cmd=git pull
+pull the latest changes | shell cmd=git pull
+fetch the latest changes | shell cmd=git fetch
+push my changes | shell cmd=git push risky=true
+git push | shell cmd=git push risky=true
+show me the diff | shell cmd=git --no-pager diff --stat
+show the recent commits | shell cmd=git --no-pager log --oneline -15
+stage all changes | shell cmd=git add -A
+commit with message fix the header | shell cmd=git commit -m "Fix the header"
+commit all with message update docs | shell cmd=git commit -am "Update docs"
+undo the last commit | shell cmd=git reset --soft HEAD~1 risky=true
+create a new branch called login page | shell cmd=git switch -c login-page
+switch to the main branch | shell cmd=git switch main
+check out branch feature slash search | shell cmd=git switch feature/search
+list branches | shell cmd=git branch
+which branch am i on | shell cmd=git branch --show-current
+stash my changes | shell cmd=git stash
+pop the stash | shell cmd=git stash pop
+run npm install | shell cmd=npm install
+npm run dev | shell cmd=npm run dev
+run python app dot py | shell cmd=python app.py
+run node server dot js | shell cmd=node server.js
+run the command docker compose up | shell cmd=docker compose up
+run rm -rf build | shell cmd=rm -rf build risky=true
+run git push dash dash force | shell cmd=git push --force risky=true
+python3 manage.py runserver | shell cmd=python3 manage.py runserver
+run that again | shell again=true
+previous command | key up in=terminal term=true
+stop the server | key ctrl+c in=terminal term=true
+stop the tests | key ctrl+c in=terminal term=true
+clear the terminal | shell clear=true
+set a timer for 10 minutes | timer secs=600
+5 minute timer | timer secs=300
+remind me in 20 minutes to check the oven | timer secs=1200 what=check the oven
+how much time is left on the timer | timer left=true
+cancel the timer | timer cancel=true
+what is 25 times 4 | calc a=25 op=* b=4
+what's 15 percent of 80 | calc a=15 op=% b=80
+how much is 100 divided by 8 | calc a=100 op=/ b=8
+what is 7 plus 5 | calc a=7 op=+ b=5
+calculate 1000 minus 1 | calc a=1000 op=- b=1
+no | cancel
+nope | cancel
 `;
 for (const l of SAY.trim().split('\n')) { if (l.startsWith('#')) continue; const i = l.lastIndexOf(' | '); const want = l.slice(i + 3).trim(); eq(sig(l.slice(0, i)), want === 'null' ? null : want, l.slice(0, i)); }
 
@@ -390,7 +580,7 @@ for (const l of SAY.trim().split('\n')) { if (l.startsWith('#')) continue; const
   // ---- App names, spoken symbols ----
   const L = ['Crunchyroll', 'Calculator', 'Notepad', 'Visual Studio Code', 'YouTube Music', 'WhatsApp', 'Google Chrome', 'Microsoft Edge', 'File Explorer', 'Settings', 'Claude']; for (const [s, a] of [['crunchy roll', 'Crunchyroll'], ['vs code', 'Visual Studio Code'], ['you tube music', 'YouTube Music'], ["what's app", 'WhatsApp'], ['chrome', 'Google Chrome'], ['whats up', 'WhatsApp'], ['Cloud', 'Claude'], ['Chrome application', 'Google Chrome'], ['close files', null], ['blue banana', null], ['codex', null], ['the window for me', null]]) eq(R.app(L, s), a, 'app ' + s);
   eq(['comma', 'space', 'hello comma how are you question mark', '89 x 5', '9 into 5', 'anish at the rate gmail dot com'].map((t, i) => A.spoken(t, i === 3 || i === 4 ? 'Calculator' : 'x')), [',', ' ', 'hello, how are you?', '89*5', '9*5', 'anish@gmail.com'], 'spoken symbols');
-  eq(A.understand(['pres eff', 'press f']).cmds.map(S), ['key f'], 'first guess that makes sense'); const reg = require('../lib/commands').commands; for (const id of A.ALLOWED) eq([id, reg.has(id) && reg.get(id).tier < 3], [id, true], 'command ' + id);
+  eq(A.understand(['pres eff', 'press f']).cmds.map(S), ['key f'], 'first guess that makes sense'); const reg = require('../lib/commands').commands; for (const id of A.ALLOWED) eq([id, reg.has(id) && (reg.get(id).tier < 3 || ['shutdown', 'restart', 'sleep', 'hibernate', 'sign_out', 'empty_recycle_bin', 'clear_temp_files'].includes(id))], [id, true], 'command ' + id); // the tier 3 ones run only after a spoken yes
   for (const l of SAY.split('\n')) if (/ \| /.test(l)) for (const c of P.parse(l.slice(0, l.lastIndexOf(' | '))) || []) if (!['pause', 'resume', 'repeat', 'unqueue', 'queue'].includes(c.id)) eq(!!A.DO[c.id], true, 'has an action: ' + c.id);
   // ---- Talking while it works ----
   const did = [], wait = (ms) => new Promise((r) => setTimeout(r, ms)), real = { ...A.DO }; A.DO.key = async (c) => { did.push(c.combo); await wait(60); return { ok: true, message: 'k' }; }; A.DO.scroll = async (c) => { did.push('scroll ' + c.dir); return { ok: true, message: 's' }; };
