@@ -5,7 +5,7 @@ const registry = require('../lib/commands');
 const { comboToVks } = require('../lib/win');
 const helper = require('./helper'), detect = require('./detect'), R = require('./resolve'), P = require('./parse');
 const { SITES, FOLDERS, MARKS } = require('./words');
-const { ask } = helper, { norm, squash, mid, CLICKABLE } = R;
+const ask = (...a) => helper.ask(...a), { norm, squash, mid, CLICKABLE } = R; // looked up on every call, so the tests can put a pretend screen behind it
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let halt = false; // "stop": ends the running command at its next step
 const nap = async (ms) => { for (let end = Date.now() + ms; !halt && Date.now() < end;) await sleep(Math.min(60, Math.max(1, end - Date.now()))); };
@@ -85,6 +85,11 @@ async function locate(T, act, o = {}) { // calls act(element) when there is exac
   if (f.sure && f.items.length > 1) { const items = f.items.slice(0, 40); await number(items, act); return ok(`${items.length} matches: say a number`, { asked: true }); }
   if (T.placeElse) return act(spot(T.placeElse, await area(T.placeElse.of))); if (o.else) return o.else(view);
   if (f.items.length && !o.exact) { const items = f.items.slice(0, 6); await number(items, act, true); return ok(items.length > 1 ? 'Not sure. Did you mean one of these? Say the number' : `Not sure. Did you mean "${label(items[0])}"? Say "yes"`, { asked: true }); }
+  if (!o.again && !halt && T.text && !T.rel && T.nth === undefined && !T.region && !T.kindOnly && T.zone !== 'desktop') { // scrolled out of sight, or the page is still loading: one more look
+    const hid = R.prep(elements(await ask('scan', 'hidden').catch(() => [])).els), r = R.ranked(hid, T, { icons: false }).filter((x) => x.s >= 90);
+    if (r.length === 1 && /o/.test(r[0].e.flags || '') && (await ask('into', r[0].e.id).then(() => true, () => false))) { await nap(400); return locate(T, act, { ...o, again: true }); }
+    if (!r.length) { await nap(700); return locate(T, act, { ...o, again: true }); }
+  }
   const what = T.full || T.text; return no(f.missing && norm(f.missing) !== norm(what) ? `Can't see "${f.missing}" on screen` : `Can't see "${what}" on screen`);
 }
 const at = (e) => { const m = mid(e); return [Math.round(m.x), Math.round(m.y)]; };
@@ -187,7 +192,35 @@ async function findText(c) { const w = await target(); await keys('ctrl+f'); awa
 
 // ---- Video and music ---------------------------------------------------------------------------------------------------
 const isYouTube = (w) => /youtube/i.test(w.title) && !/youtube music/i.test(w.title);
-async function wake() { const w = await target(); const x = Math.round(w.x + w.w / 2), y = Math.round(w.y + w.h / 2); if (!w.inside || w.my < w.y + w.h * 0.15) await ask('move', x, y); else await ask('move', w.mx + 3, w.my); await ask('move', (w.inside ? w.mx : x) + 1, w.inside && w.my >= w.y + w.h * 0.15 ? w.my + 2 : y + 2); await sleep(280); return w; } // players hide their buttons until the mouse moves
+// The picture itself: the biggest thing in the window that calls itself a player or a video.
+const PLAYERISH = /\b(?:video player|media player|player|video|movie|playback)\b/i;
+const playerIn = (els, w) => els.filter((e) => e.kind === 'front' && e.w >= 240 && e.h >= 135 && e.w <= w.w + 8 && PLAYERISH.test(`${e.name} ${e.aid}`) && !/v/.test(e.flags || '')).sort((a, b) => b.w * b.h - a.w * a.h)[0] || null;
+// Players hide their buttons until the pointer moves over the picture, so move it there (or wiggle it if it is already there).
+async function wake(again) {
+  const w = await target(); let p = null; try { p = playerIn(R.prep(await new View().ui()), w); } catch {}
+  const box = p || { x: w.x, y: w.y + w.h * 0.15, w: w.w, h: w.h * 0.7 }, inside = w.inside && w.mx >= box.x && w.mx < box.x + box.w && w.my >= box.y && w.my < box.y + box.h;
+  const x = inside && !again ? w.mx : Math.round(box.x + box.w / 2), y = inside && !again ? w.my : Math.round(box.y + box.h * (again ? 0.7 : 0.6));
+  await ask('move', x, y); await sleep(40); await ask('move', x + 4, y + 2); await nap(again ? 450 : 300); return { ...w, player: p };
+}
+// Keys a player answers to, for when its buttons are hidden or have no name. Only players whose keys are documented.
+const PLAYER_KEYS = [
+  { is: (w) => isYouTube(w), keys: { captions: 'c', full: 'f', mute: 'm', playpause: 'k', faster: 'shift+.', slower: 'shift+,', theater: 't', mini: 'i', nextep: 'shift+n', prevep: 'shift+p' } },
+  { is: (w) => /netflix/i.test(w.title), keys: { full: 'f', mute: 'm', playpause: 'space', intro: 's' } },
+  { is: (w) => /^vlc$/.test(w.proc), keys: { captions: 'v', full: 'f', mute: 'm', playpause: 'space', faster: ']', slower: '[' } }
+];
+const keysOf = (w) => (PLAYER_KEYS.find((p) => p.is(w)) || {}).keys || {};
+// Press the player's own key, but never into a text box: a "c" meant for captions would land in the search box instead.
+async function playerKey(w, what, label, times = 1) {
+  const k = keysOf(w)[what]; if (!k) return null;
+  if ((await focused()).editable) { const v = new View(), p = w.player ? playerIn(R.prep(await v.ui()), w) : null; if (p) await ask('focusel', p.id).catch(() => {}); if ((await focused()).editable) return no('The typing cursor is in a text box. Click the video once, then say it again'); }
+  return keys(k, times, label);
+}
+// A player button: show the controls and look; if they are slow or hid again, show them once more and look harder.
+async function playerButton(names, icon, pick = (b) => b.sort((a, c) => c.y - a.y)[0]) {
+  let w = await wake(), b = await named(names, { icon, deep: false }); if (!b && !halt) { w = await wake(true); b = await named(names, { icon }); }
+  return { w, e: b ? pick(b) : null };
+}
+const hidden = (what) => `Can't see a ${what} button. Move the mouse over the video and say it again, or say "show numbers"`;
 const player = async (what, s = 0) => { const w = await target(true).catch(() => ({ proc: '' })); const m = ROW(await ask('media', what, s, w.proc, w.title || '').catch(() => []), 'media'); return m && m[1] !== 'none' && m[1] !== 'other' ? { ok: m[1] === 'ok', playing: m[2] === 'Playing', pos: +m[3], end: +m[4], seek: m[5] === '1' } : null; };
 const FULL = ['Full screen', 'Fullscreen', 'Enter full screen', 'Enter fullscreen', 'View full screen', 'Go full screen', 'Full-screen', 'Toggle fullscreen', 'Maximize video'], UNFULL = ['Exit full screen', 'Exit fullscreen', 'Leave full screen', 'Exit full-screen'];
 let f11 = false;
@@ -200,27 +233,32 @@ async function media({ what }) {
   if (what === 'next' || what === 'previous') { const p = await player(what === 'next' ? 'next' : 'prev'); if (p && p.ok) return ok(what === 'next' ? 'Next one' : 'Previous one'); return keys(what === 'next' ? 'medianext' : 'mediaprev', 1, what === 'next' ? 'Next one' : 'Previous one'); }
   if (what === 'nextany' || what === 'prevany') { const n = what === 'nextany'; const b = await named(n ? ['Next', 'Next page', 'Continue', 'Next Episode'] : ['Previous', 'Back', 'Previous page'], { deep: false }); return b && b.length === 1 ? clicker({})(b[0]) : media({ what: n ? 'next' : 'previous' }); }
   if (/frame$/.test(what)) { const w = await target(); const p = (await player('mypause')) || (await player('pause')); if (isYouTube(w)) return keys(what === 'nextframe' ? '.' : ',', 1, what === 'nextframe' ? 'Next frame' : 'Previous frame'); if (p) { await nap(120); const s = await player('seek', Math.max(0, p.pos + (what === 'nextframe' ? 0.042 : -0.042)).toFixed(3)); if (s && s.ok) return ok(what === 'nextframe' ? 'Next frame' : 'Previous frame'); } return no("This player can't step by frame"); }
-  if (/chapter$/.test(what)) { const n = what === 'nextchapter', w = await wake(); const b = await named(n ? ['Next chapter'] : ['Previous chapter'], { deep: false }); if (b) return clicker({})(b[0]); return isYouTube(w) ? keys(n ? 'ctrl+right' : 'ctrl+left', 1, n ? 'Next chapter' : 'Previous chapter') : no("Can't see chapters in this player"); }
+  if (/chapter$/.test(what)) { const n = what === 'nextchapter', { w, e } = await playerButton(n ? ['Next chapter'] : ['Previous chapter']); if (e) return clicker({})(e); return isYouTube(w) ? keys(n ? 'ctrl+right' : 'ctrl+left', 1, n ? 'Next chapter' : 'Previous chapter') : no("Can't see chapters in this player"); }
+  if (what === 'full') { const { w, e } = await playerButton([...FULL, ...UNFULL], ['fullscreen']); if (e) return clicker({})(e); const k = await playerKey(w, 'full', 'Full screen'); if (k) return k; f11 = true; return keys('f11', 1, 'Full screen'); }
   const w = await wake(), view = new View();
-  if (what === 'full') { let b = await named(FULL, { view }); if (!b) b = await named(UNFULL, { view }); if (!b) b = await named([], { view, icon: ['fullscreen'] }); if (b) return clicker({})(b.sort((a, c) => c.y - a.y)[0]); if (isYouTube(w) || /vlc|netflix/i.test(w.proc + w.title)) return keys('f', 1, 'Full screen'); f11 = true; return keys('f11', 1, 'Full screen'); }
   if (what === 'unfull') { const b = await named(UNFULL, { view }); if (b) return clicker({})(b[0]); if (f11) { f11 = false; return keys('f11', 1, 'Left full screen'); } return keys('esc', 1, 'Left full screen'); }
-  if (what === 'nextep' || what === 'prevep') { const n = what === 'nextep'; const b = await named(n ? ['Next Episode', 'Next video', 'Next', 'Play next episode', 'Watch next episode', 'Skip to next'] : ['Previous Episode', 'Previous video', 'Previous'], { view, icon: [n ? 'next' : 'previous'] }); if (b) return clicker({})(b.sort((a, c) => c.y - a.y)[0]); if (isYouTube(w)) return keys(n ? 'shift+n' : 'shift+p', 1, n ? 'Next video' : 'Previous video'); return media({ what: n ? 'next' : 'previous' }); }
+  if (what === 'nextep' || what === 'prevep') { const n = what === 'nextep'; const b = await named(n ? ['Next Episode', 'Next video', 'Next', 'Play next episode', 'Watch next episode', 'Skip to next'] : ['Previous Episode', 'Previous video', 'Previous'], { view, icon: [n ? 'next' : 'previous'] }); if (b) return clicker({})(b.sort((a, c) => c.y - a.y)[0]); const k = await playerKey(w, n ? 'nextep' : 'prevep', n ? 'Next video' : 'Previous video'); if (k) return k; return media({ what: n ? 'next' : 'previous' }); }
   const t = { theater: { names: ['Theater mode', 'Theatre mode', 'Cinema mode', 'Default view'], yt: 't', say: 'Theatre mode' }, mini: { names: ['Miniplayer', 'Mini player', 'Picture in picture', 'Picture-in-picture'], yt: 'i', say: 'Mini player' } }[what];
-  const b = await named(t.names, { view, icon: t.icon }); if (b) return clicker({})(b[0]); return isYouTube(w) && t.yt ? keys(t.yt, 1, t.say) : no(`Can't see a ${t.say.toLowerCase()} button`);
+  const b = await named(t.names, { view, icon: t.icon }); if (b) return clicker({})(b[0]); return (await playerKey(w, what, t.say)) || no(hidden(t.say.toLowerCase()));
 }
 const clockOf = (s) => { const m = String(s).match(/(\d{1,2}:)?\d{1,2}:\d{2}/g); return m ? m.map((t) => t.split(':').reduce((n, x) => n * 60 + Number(x), 0)) : []; };
 const hms = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h ? h + ':' + String(m).padStart(2, '0') : m}:${String(s % 60).padStart(2, '0')}`; };
 async function seek(c) { // exact through Windows' media controls; otherwise click the right spot on the seek bar
   const go = async (mode) => { const p = await player(mode + 'status'); if (!p || !p.seek || !(p.end > 1)) return null; const to = Math.min(Math.max(0, c.at !== undefined ? c.at : c.pct !== undefined ? c.pct * p.end : p.pos + c.by), p.end - 0.5); const r = await player(mode + 'seek', to.toFixed(2)); return r && r.ok ? ok(`Went to ${hms(to)}`) : null; };
   const mine = await go('my'); if (mine) return mine;
-  const w = await wake(), view = new View(), els = await view.ui(); const bars = els.filter((e) => (e.type === 'Slider' || e.type === 'ProgressBar' || e.type === 'ScrollBar') && e.kind !== 'taskbar' && e.kind !== 'back' && e.w > 150 && e.w > e.h * 6); const bar = bars.sort((a, b) => /seek|progress|scrub|time|position|playback/i.test(b.name + b.aid) - /seek|progress|scrub|time|position|playback/i.test(a.name + a.aid) || b.w - a.w)[0];
+  let w = await wake(), view = new View(), els = await view.ui(); const isBar = (e) => (e.type === 'Slider' || e.type === 'ProgressBar' || e.type === 'ScrollBar') && e.kind !== 'taskbar' && e.kind !== 'back' && e.w > 150 && e.w > e.h * 6; if (!els.some(isBar)) { w = await wake(true); view = new View(); els = await view.ui(); } const bars = els.filter((e) => (e.type === 'Slider' || e.type === 'ProgressBar' || e.type === 'ScrollBar') && e.kind !== 'taskbar' && e.kind !== 'back' && e.w > 150 && e.w > e.h * 6); const bar = bars.sort((a, b) => /seek|progress|scrub|time|position|playback/i.test(b.name + b.aid) - /seek|progress|scrub|time|position|playback/i.test(a.name + a.aid) || b.w - a.w)[0];
   if (bar) { const r = ROW(await ask('range', bar.id).catch(() => []), 'range') || []; const [val, min, max] = [+r[1], +r[2], +r[3]], said = clockOf(r[5] || ''); const near = els.filter((e) => e.type === 'Text' && Math.abs(e.y - bar.y) < 140).flatMap((e) => clockOf(e.name)); const total = r[3] && max - min > 100.5 && /\d/.test(r[3]) ? (max > 50000 ? (max - min) / 1000 : max - min) : Math.max(0, ...said, ...near); const f = c.pct !== undefined ? c.pct : total ? (c.at !== undefined ? c.at : ((val - min) / (max - min)) * total + c.by) / total : null;
     if (f !== null && isFinite(f)) { const x = Math.round(bar.x + Math.min(0.995, Math.max(0.002, f)) * bar.w); await ask('click', x, Math.round(bar.y + bar.h / 2)); return ok(total ? `Went to ${hms(f * total)}` : `Went to ${Math.round(f * 100)}%`); } }
   const other = await go(''); if (other) return other;
   if (c.at === 0 && isYouTube(w)) return keys('0', 1, 'Back to the start'); if (c.by !== undefined) { const step = isYouTube(w) ? 5 : 10; return keys(c.by > 0 ? 'right' : 'left', Math.max(1, Math.round(Math.abs(c.by) / step)), `Skipped ${c.by > 0 ? 'ahead' : 'back'} ${Math.abs(c.by)} seconds`); } if (c.pct !== undefined && isYouTube(w)) return keys(String(Math.min(9, Math.round(c.pct * 10))), 1, `Went to ${Math.round(c.pct * 10) * 10}%`); return no("Can't see a seek bar");
 }
-async function speed(c) { // the player's own speed control if it has one
- const w = await target(); const direct = await named(['Playback speed', 'Speed', 'Playback rate'], { deep: false }); if (!direct && isYouTube(w)) { if (c.by) return keys(c.by > 0 ? 'shift+.' : 'shift+,', 1, c.by > 0 ? 'Faster' : 'Slower'); await keys('shift+,', 8); return keys('shift+.', Math.max(1, Math.round((c.to - 0.25) / 0.25)), `Speed ${c.to}x`); } await wake(); const b = await named(['Playback speed', 'Speed', 'Playback rate', '1x', '1.0x', 'Normal'], {}); if (!b) return no("Can't see a speed button"); await clicker({})(b[0]); if (c.by) return ok('Opened the speed menu'); await sleep(450); const o = await named([`${c.to}x`, `${c.to}`, `${c.to.toFixed(1)}x`, `${c.to.toFixed(2)}x`, c.to === 1 ? 'Normal' : `${c.to} x`], {}); return o ? clicker({})(o[0]) : ok('Opened the speed menu'); }
+async function speed(c) { // the player's own speed control if it has one, else its keys
+  const w = await target(); const direct = await named(['Playback speed', 'Speed', 'Playback rate'], { deep: false }); const kk = keysOf(w);
+  if (!direct && kk.faster) { if (c.by) return playerKey(w, c.by > 0 ? 'faster' : 'slower', c.by > 0 ? 'Faster' : 'Slower');
+    if (isYouTube(w)) { const r = await playerKey(w, 'slower', '', 8); if (!r.ok) return r; const up = Math.round((Math.min(2, c.to) - 0.25) / 0.25); return up > 0 ? keys('shift+.', up, `Speed ${0.25 + up * 0.25}x`) : ok('Speed 0.25x'); } }
+  const { e } = await playerButton(['Playback speed', 'Speed', 'Playback rate', '1x', '1.0x', 'Normal']); if (!e) return no(hidden('speed')); await clicker({})(e); if (c.by) return ok('Opened the speed menu'); await nap(450);
+  const o = await named([`${c.to}x`, `${c.to}`, `${c.to.toFixed(1)}x`, `${c.to.toFixed(2)}x`, c.to === 1 ? 'Normal' : `${c.to} x`], {}); return o ? clicker({})(o[0]) : ok(`Opened the speed menu: say "${c.to}" or pick it`);
+}
 const SKIPS = { intro: ['Skip Intro', 'Skip opening', 'Skip', 'Skip introduction'], recap: ['Skip Recap', 'Skip', 'Skip summary'], credits: ['Skip Credits', 'Next Episode', 'Skip outro', 'Skip ending', 'Skip'], ad: ['Skip Ad', 'Skip Ads', 'Skip', 'Skip ad now', 'Skip advertisement', 'Close ad'] };
 
 // Settings a player keeps in a menu (quality, subtitle language, audio). Works through whatever menu the player has:
@@ -233,11 +271,11 @@ function wanted(els, what, value) {
   return list.filter((e) => e.k === value || e.k.startsWith(value + ' ')).sort((a, b) => CLICKABLE.has(b.type) - CLICKABLE.has(a.type) || a.k.length - b.k.length)[0];
 }
 async function playerOption(c) {
-  await wake(); const tried = new Set(), bottom = (l) => l.sort((a, b) => b.y - a.y)[0], heads = LISTED[c.what].map(norm);
+  await wake(); let again = false; const tried = new Set(), bottom = (l) => l.sort((a, b) => b.y - a.y)[0], heads = LISTED[c.what].map(norm);
   for (let i = 0; i < 5 && !halt; i++) {
     const view = new View(), ui = R.prep(await view.ui()), look = (els) => { const open = tried.size || els.some((e) => e.type === 'MenuItem' && heads.some((h) => e.k.startsWith(h))); if (open) { const v = wanted(els, c.what, c.value); if (v) return { e: v, last: true }; }
       const fresh = (l) => l.filter((e) => !tried.has(e.k) && e.kind !== 'taskbar' && e.kind !== 'back'); const entry = bottom(fresh(els.filter((e) => ['MenuItem', 'ListItem', 'RadioButton'].includes(e.type) && heads.some((h) => e.k.startsWith(h))))); if (entry) return { e: entry }; const gear = bottom(fresh(els.filter((e) => CLICKABLE.has(e.type) && (/^(?:settings|player settings|video settings|options|playback settings)$/.test(e.k) || (e.cls === 'settings' && e.conf > 0.85))))); if (gear) return { e: gear }; const btn = bottom(fresh(els.filter((e) => CLICKABLE.has(e.type) && heads.some((h) => e.k === h)))); return btn ? { e: btn } : null; };
-    const hit = look(ui) || look(R.prep(await view.all())); if (!hit) break; await clicker({})(hit.e); if (hit.last) return ok(`Set ${c.what} to ${label(hit.e)}`); tried.add(hit.e.k || hit.e.cls); await nap(450);
+    const hit = look(ui) || look(R.prep(await view.all())); if (!hit) { if (!tried.size && !again) { again = true; await wake(true); i--; continue; } break; } await clicker({})(hit.e); if (hit.last) return ok(`Set ${c.what} to ${label(hit.e)}`); tried.add(hit.e.k || hit.e.cls); await nap(450);
   }
   if (tried.size) await keys('esc'); return no(tried.size ? `This player has no "${c.value}" for ${c.what}` : `Can't see a ${c.what} setting`);
 }
@@ -245,9 +283,9 @@ async function playerOption(c) {
 const FLIPS = { captions: { names: ['Subtitles/closed captions', 'Subtitles/closed captions unavailable', 'Subtitles/CC turned on', 'Subtitles/CC turned off', 'Captions', 'Subtitles', 'Closed captions', 'CC', 'Subtitles/CC', 'Turn on captions', 'Turn off captions', 'Audio and subtitles', 'Audio & subtitles'], icon: ['captions'], key: 'c' }, autoplay: { names: ['Autoplay is on', 'Autoplay is off', 'Autoplay', 'Autoplay next video'] }, loop: { names: ['Loop', 'Repeat', 'Turn on repeat', 'Turn off repeat', 'Enable repeat', 'Disable repeat', 'Repeat off', 'Repeat all', 'Repeat one'], icon: ['repeat'] }, shuffle: { names: ['Shuffle', 'Turn on shuffle', 'Turn off shuffle', 'Enable shuffle', 'Disable shuffle', 'Shuffle play', 'Shuffle playlist'], icon: ['shuffle'] }, mute: { names: ['Mute', 'Unmute'] } };
 function isOn(e, what) { const k = norm(e.name); if (what === 'mute') return /^unmute/.test(k); if (/unavailable/.test(k)) return undefined; if (/ (?:is |turned )?on$|^(?:turn off|disable) /.test(k)) return true; if (/ (?:is |turned )?off$|^(?:turn on|enable) /.test(k)) return false; return /T/.test(e.flags || '') ? true : /t/.test(e.flags || '') ? false : undefined; }
 async function playerSwitch(c) {
-  const f = FLIPS[c.what], w = await wake(); let b = await named(f.names, { icon: f.icon });
+  const f = FLIPS[c.what]; let { w, e: found } = await playerButton(f.names, f.icon), b = found ? [found] : null;
   if (!b && c.what === 'loop') { const bar = (await new View().ui()).filter((e) => e.type === 'Slider' && e.kind === 'front' && e.w > 150 && e.w > e.h * 6).sort((x, y) => y.w - x.w)[0]; /* the picture is just above its seek bar */ await ask('click', Math.round(bar ? bar.x + bar.w * 0.3 : w.x + w.w * 0.35), Math.round(bar ? bar.y - 60 : w.y + w.h * 0.4), 'right'); await nap(350); const menu = new View(); b = await named(['Loop'], { deep: false, view: menu }); if (!b && menu.seen.wins.some((x) => x.kind === 'popup')) await keys('esc'); } // browsers keep it in the video's right-click menu
-  if (!b) { if (c.what === 'mute') return run('mute_toggle'); if (f.key && isYouTube(w)) return keys(f.key, 1, c.what); return no(`Can't see a ${c.what} button`); }
+  if (!b) { if (c.what === 'mute') return run('mute_toggle'); const k = await playerKey(w, c.what, `${c.what[0].toUpperCase() + c.what.slice(1)} switched`); return k || no(hidden(c.what)); }
   const e = b.sort((x, y) => y.y - x.y)[0], on = isOn(e, c.what); if (c.on !== undefined && on === c.on) { if (c.what === 'loop') await keys('esc').catch(() => {}); return ok(`${c.what[0].toUpperCase() + c.what.slice(1)} is already ${on ? 'on' : 'off'}`); } await clicker({})(e); return ok(`${c.what[0].toUpperCase() + c.what.slice(1)} ${c.on === undefined ? 'switched' : c.on ? 'on' : 'off'}`);
 }
 async function playerInfo(c) { const p = await player('status'); if (!p || !(p.end > 1)) return no("This player doesn't say how long it is"); return ok({ left: `${hms(p.end - p.pos)} left`, length: `${hms(p.end)} long`, position: `At ${hms(p.pos)} of ${hms(p.end)}` }[c.what]); }
@@ -304,7 +342,7 @@ const DO = {
   open, goto, switch: switchTo, tab, state, close, closeapp: closeApp, nextwin: () => keys('alt+tab', 1, 'Switched window'), folder: (c) => folder(c.name), url: (c) => visit(c.url, c.fresh), listwin: async () => ok((await windows()).map((w) => `${appOf(w)}: ${w.title}`.slice(0, 100)).join('\n') || 'Nothing is open'),
   downloads: async () => (BROWSERS.has((await target(true).catch(() => ({}))).proc) ? keys('ctrl+j', 1, 'Downloads') : folder('downloads')), newfolder: async () => ((await target()).proc === 'explorer' ? keys('ctrl+shift+n', 1, 'New folder') : no('Open a folder first')),
   send: async () => { const b = await named(['Send', 'Send message', 'Send (Enter)', 'Submit', 'Post', 'Reply', 'Send now'], { icon: ['send'] }); return b && b.length === 1 ? clicker({})(b[0]) : keys('enter', 1, 'Pressed Enter'); }, clickname: async (c) => { const w = await wake(); const b = await named(c.names, { icon: c.icon, partial: true }); if (b) return clicker({})(b[0]); return c.else ? act(c.else) : no(`Can't see "${c.names[0]}" in ${appOf(w)}`); },
-  dismiss, cookies: async (c) => { const b = await named(COOKIES[c.yes]); return b ? clicker({})(b[0]) : no("Can't see a cookie button"); }, skipbtn: async (c) => { await wake(); const b = await named(SKIPS[c.what]); return b ? clicker({})(b[0]) : no(`No skip ${c.what} button yet`); },
+  dismiss, cookies: async (c) => { const b = await named(COOKIES[c.yes]); return b ? clicker({})(b[0]) : no("Can't see a cookie button"); }, skipbtn: async (c) => { const { w, e } = await playerButton(SKIPS[c.what], [], (b) => b[0]); if (e) return clicker({})(e); return (await playerKey(w, c.what, `Skipped the ${c.what}`)) || no(`No skip ${c.what} button yet`); },
   media, seek, speed, playeroption: playerOption, playerswitch: playerSwitch, playerinfo: playerInfo, scroll, edge, scrollto: scrollTo, autoscroll: async (c) => { await over({}); stopAuto(); auto = { dir: c.dir, ms: 600 }; const step = () => ask('wheel', auto && auto.dir === 'up' ? 1 : -1).catch(() => stopAuto()); auto.t = setInterval(step, auto.ms); return ok('Scrolling. Say "stop"'); },
   stop: async () => { halt = true; return stopAuto() ? ok('Stopped') : ok('Stopped'); }, toggle, set: setValue, nudge, expand, wait: async (c) => { await nap(c.secs * 1000); return halt ? no('Stopped') : ok(`Waited ${c.secs} seconds`); },
   run: (c) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }

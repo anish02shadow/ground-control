@@ -18,6 +18,7 @@ class Overlay : Form {
   static readonly Color Slate = Color.FromArgb(12, 19, 56), Edge = Color.FromArgb(34, 54, 196), Ink = Color.FromArgb(255, 255, 255), Soft = Color.FromArgb(201, 211, 255),
     Tag = Color.FromArgb(255, 194, 26), TagInk = Color.FromArgb(12, 19, 56), Done = Color.FromArgb(111, 211, 155), Fail = Color.FromArgb(255, 143, 122);
   public static float S = 1; // screen scale (1 at 96 dpi)
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   public Overlay(bool numbers) {
     this.numbers = numbers; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; Text = "Ground Control overlay";
     using (var g = Graphics.FromHwnd(IntPtr.Zero)) S = Math.Max(1f, g.DpiX / 96f);
@@ -41,7 +42,7 @@ class Overlay : Form {
 
   // The caption bar. Each line is plain text, or "said \x1d result \x1d ok|bad|" for what was heard and what happened.
   public void ShowBar(string[] lines) {
-    var scr = Screen.PrimaryScreen.Bounds;
+    var scr = Screen.FromHandle(GetForegroundWindow()).Bounds; // the screen the person is working on, not always the main one
     using (var bmp = Bar(lines, (int)Math.Min(980 * S, scr.Width * 0.7f))) {
       Bounds = new Rectangle(scr.X + (scr.Width - bmp.Width) / 2, scr.Bottom - bmp.Height - (int)(66 * S), bmp.Width, bmp.Height);
       Push(bmp);
@@ -391,6 +392,7 @@ static class P {
       case "cursor": { Point c; GetCursorPos(out c); o.Append("cursor\t" + c.X + "\t" + c.Y + "\n"); break; }
       case "range": { var e = El(a[0]); var p = e.Patterns.RangeValue.PatternOrDefault; var v = e.Patterns.Value.PatternOrDefault; o.Append("range\t" + (p == null ? "\t\t\t" : p.Value.ValueOrDefault + "\t" + p.Minimum.ValueOrDefault + "\t" + p.Maximum.ValueOrDefault + "\t" + (p.IsReadOnly.ValueOrDefault ? 1 : 0)) + "\t" + Clean(v == null ? "" : v.Value.ValueOrDefault) + "\t" + e.Properties.FrameworkId.ValueOrDefault + "\n"); break; }
       case "setrange": El(a[0]).Patterns.RangeValue.Pattern.SetValue(double.Parse(a[1])); break;
+      case "focusel": { try { El(a[0]).Focus(); } catch (Exception) { o.Append("error\tcould not focus that\n"); } break; } // keyboard to the player, so its own keys reach it
       case "into": { var p = El(a[0]).Patterns.ScrollItem.PatternOrDefault; if (p == null) o.Append("error\tnot scrollable\n"); else p.ScrollIntoView(); break; }
       case "select": o.Append("found\t" + (Select(a[0]) ? 1 : 0) + "\n"); break;
       case "media": Playing(a, o); break;
