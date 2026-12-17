@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+*.log
+*.zip
+# Made on the first start: the compiled screen helper, the browser profile and the log
+app/bin/
+app/chrome-profile/
+app/edge-profile/
+app/log.txt
