@@ -12,6 +12,11 @@ $('say').append(...VoicePhrases.flatMap(([head, list]) => {
   return [el('h3', '', head), ul];
 }));
 $('lang').value = localStorage.lang || 'en-IN';
+// Light or dark: follows Windows until you press the button, then remembers your pick.
+const theme = () => { const dark = document.documentElement.dataset.theme === 'dark'; $('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme'); };
+$('theme').onclick = () => { localStorage.theme = document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; theme(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!localStorage.theme) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; theme(); } });
+theme();
 
 // A phrase drawn as a flight strip: each word in a box that names its job ("click" action, "Send" name),
 // worked out with the same phrase rules the laptop uses. Words that do no job stay plain.

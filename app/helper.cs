@@ -48,40 +48,62 @@ class Overlay : Form {
     }
     Show();
   }
-  public static Bitmap Bar(string[] lines, int w) {
-    float s = S, pad = 16 * s, lineH = 32 * s, margin = 24 * s; int h = (int)(2 * pad + lineH * lines.Length);
-    var bmp = new Bitmap(w + 2 * (int)margin, h + 2 * (int)margin, PixelFormat.Format32bppArgb);
-    using (var g = Graphics.FromImage(bmp)) {
-      g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(Color.Transparent);
-      var box = new RectangleF(margin, margin, w, h); float rad = 16 * s;
-      Shadow(g, box, rad, 18 * s, 8 * s, 110);
-      using (var p = Round(box, rad)) {
-        using (var b = new SolidBrush(Color.FromArgb(248, Slate))) g.FillPath(b, p);
-        g.SetClip(p); using (var lit = new SolidBrush(Tag)) g.FillRectangle(lit, box.X, box.Y, 8 * s, box.Height); g.ResetClip(); // the live edge of the strip
-        using (var pen = new Pen(Color.FromArgb(200, Edge), 1.5f * s)) g.DrawPath(pen, p);
+  // One piece of a caption line: text in a font and colour, or (when Text is null) a status dot or a divider.
+  class Run { public string Text; public Font Font; public Color Color; public float Width; public int Kind; } // Kind 0 text, 1 dot, 2 divider
+  static float Ascent(Font f) { var st = f.Style; return f.Size * f.FontFamily.GetCellAscent(st) / f.FontFamily.GetEmHeight(st); }
+  // The caption: a dark strip sized to what it says, with the logo's yellow down its left edge.
+  // A heard line reads: “what was said”  |  ● what happened. Every piece sits on one shared baseline.
+  public static Bitmap Bar(string[] lines, int maxW) {
+    float s = S, padX = 24 * s, padY = 14 * s, edge = 6 * s, lineH = 34 * s, margin = 24 * s, gap = 14 * s, dot = 9 * s;
+    var fmt = (StringFormat)StringFormat.GenericTypographic.Clone(); fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
+    using (var bold = SignFont(22 * s)) using (var reg = new Font(Sign, 19 * s, Sign.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : FontStyle.Bold, GraphicsUnit.Pixel))
+    using (var probe = new Bitmap(1, 1)) using (var m = Graphics.FromImage(probe)) {
+      m.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+      float room = maxW - 2 * padX - edge, widest = 0; var rows = new List<List<Run>>();
+      for (int i = 0; i < lines.Length; i++) {
+        var q = lines[i].Split('\x1d'); var row = new List<Run>();
+        if (q.Length >= 2) {
+          var tone = q.Length > 2 ? q[2] : ""; var c = tone == "ok" ? Done : tone == "bad" ? Fail : Soft;
+          row.Add(new Run { Text = "\u201C" + q[0] + "\u201D", Font = bold, Color = Ink });
+          row.Add(new Run { Kind = 2, Width = 2 * gap + 1.5f * s, Color = Color.FromArgb(120, Soft) });
+          row.Add(new Run { Kind = 1, Width = dot + 9 * s, Color = c });
+          row.Add(new Run { Text = q[1], Font = reg, Color = c });
+        } else row.Add(new Run { Text = lines[i], Font = i == 0 ? bold : reg, Color = i == 0 ? Ink : Soft });
+        float total = 0; foreach (var r in row) { if (r.Kind == 0) r.Width = m.MeasureString(r.Text, r.Font, PointF.Empty, fmt).Width; total += r.Width; }
+        if (row.Count > 1) { var said = row[0]; // a long phrase gives way first, so what happened stays readable
+          while (total > room && said.Width > room * 0.55f && said.Text.Length > 5) { said.Text = said.Text.Substring(0, said.Text.Length - 3).TrimEnd() + "\u2026\u201D"; float w2 = m.MeasureString(said.Text, said.Font, PointF.Empty, fmt).Width; total += w2 - said.Width; said.Width = w2; } }
+        var last = row[row.Count - 1];
+        while (total > room && last.Text.Length > 3) { // then the end of the line, until it fits
+          last.Text = last.Text.Substring(0, last.Text.Length - 2).TrimEnd() + "\u2026"; float w2 = m.MeasureString(last.Text, last.Font, PointF.Empty, fmt).Width; total += w2 - last.Width; last.Width = w2;
+        }
+        widest = Math.Max(widest, total); rows.Add(row);
       }
-      using (var plain = new Font(Face, 19 * s, FontStyle.Regular, GraphicsUnit.Pixel)) using (var bold = SignFont(22 * s)) {
-        var fmt = StringFormat.GenericTypographic; fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
-        for (int i = 0; i < lines.Length; i++) {
-          float y = margin + pad + i * lineH + (lineH - 19 * s * 1.33f) / 2, room = w - 2 * pad; var q = lines[i].Split('\x1d');
-          var parts = new List<Tuple<string, Font, Color>>();
-          if (q.Length >= 2) {
-            var tone = q.Length > 2 ? q[2] : "";
-            parts.Add(Tuple.Create("\u201C" + q[0] + "\u201D", bold, Ink)); parts.Add(Tuple.Create("   \u2192   ", plain, Tag));
-            parts.Add(Tuple.Create(q[1], plain, tone == "ok" ? Done : tone == "bad" ? Fail : Soft));
-          } else parts.Add(Tuple.Create(lines[i], i == 0 ? bold : plain, i == 0 ? Ink : Soft));
-          float total = 0; foreach (var t in parts) total += g.MeasureString(t.Item1, t.Item2, PointF.Empty, fmt).Width;
-          while (total > room) { // shorten the last part until the line fits
-            var t = parts[parts.Count - 1]; if (t.Item1.Length <= 2) break; var cut = t.Item1.Substring(0, t.Item1.Length - 2).TrimEnd() + "\u2026";
-            total -= g.MeasureString(t.Item1, t.Item2, PointF.Empty, fmt).Width - g.MeasureString(cut, t.Item2, PointF.Empty, fmt).Width; parts[parts.Count - 1] = Tuple.Create(cut, t.Item2, t.Item3);
-            if (cut.Length <= 3) break;
+      int w = (int)Math.Ceiling(Math.Max(240 * s, widest + 2 * padX + edge)), h = (int)Math.Ceiling(2 * padY + lineH * rows.Count);
+      var bmp = new Bitmap(w + 2 * (int)margin, h + 2 * (int)margin, PixelFormat.Format32bppArgb);
+      using (var g = Graphics.FromImage(bmp)) {
+        g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(Color.Transparent);
+        var box = new RectangleF(margin, margin, w, h); float rad = 12 * s;
+        Shadow(g, box, rad, 16 * s, 6 * s, 70);
+        using (var p = Round(box, rad)) {
+          using (var b = new SolidBrush(Color.FromArgb(250, Slate))) g.FillPath(b, p);
+          g.SetClip(p); using (var lit = new SolidBrush(Tag)) g.FillRectangle(lit, box.X, box.Y, edge, box.Height); g.ResetClip();
+          using (var pen = new Pen(Color.FromArgb(220, Edge), 1.5f * s)) g.DrawPath(pen, p);
+        }
+        float cap = bold.Size * 0.7f, inner = w - 2 * padX - edge;
+        for (int i = 0; i < rows.Count; i++) {
+          var row = rows[i]; float total = 0; foreach (var r in row) total += r.Width;
+          float top = margin + padY + i * lineH, baseline = top + (lineH + cap) / 2;
+          float x = margin + edge + padX + (rows.Count == 1 ? Math.Max(0, (inner - total) / 2) : 0); // one line sits in the middle; a list lines up on the left
+          foreach (var r in row) {
+            if (r.Kind == 0) { using (var b = new SolidBrush(r.Color)) g.DrawString(r.Text, r.Font, b, x, baseline - Ascent(r.Font), fmt); }
+            else if (r.Kind == 1) { using (var b = new SolidBrush(r.Color)) g.FillEllipse(b, x, baseline - cap / 2 - dot / 2, dot, dot); }
+            else { using (var pen = new Pen(r.Color, 1.5f * s)) g.DrawLine(pen, x + r.Width / 2, baseline - cap - 3 * s, x + r.Width / 2, baseline + 4 * s); }
+            x += r.Width;
           }
-          float x = margin + pad + Math.Max(0, (room - total) / 2);
-          foreach (var t in parts) { using (var b = new SolidBrush(t.Item3)) g.DrawString(t.Item1, t.Item2, b, x, y, fmt); x += g.MeasureString(t.Item1, t.Item2, PointF.Empty, fmt).Width; }
         }
       }
+      return bmp;
     }
-    return bmp;
   }
 
   // The numbers: yellow tags where things can be said, and outlines for the 3 x 3 grid.
