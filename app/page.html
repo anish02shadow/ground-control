@@ -1,16 +1,18 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><title>Ground Control</title><meta name="token" content="__TOKEN__"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/ui/app.css">
 <body data-mic="off">
+<div class="top">
 <header class="bar">
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#ffc21a"/><path d="M7 9v6M10.5 6.5v11M14 9v6" stroke="#141b25" stroke-width="2.2" stroke-linecap="round"/><circle cx="17.5" cy="12" r="1.4" fill="#141b25"/></svg>Ground Control</div>
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#ffc21a"/><path d="M7 9v6M10.5 6.5v11M14 9v6" stroke="#0c1338" stroke-width="2.2" stroke-linecap="round"/><circle cx="17.5" cy="12" r="1.4" fill="#0c1338"/></svg>Ground Control</div>
   <label class="accent" for="lang">Accent <select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label>
 </header>
 <section class="mic">
   <button id="go" class="talk" type="button" aria-pressed="false"><span class="dot"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><span><span id="goLabel">Start listening</span><small id="goHint">Then click the app you want to control</small></span></button>
   <p id="state" class="state" role="status">Press Start and allow the microphone. Speak to whichever window is in front.</p>
 </section>
-<main id="log" class="log" aria-live="polite"><p class="empty" id="empty">Nothing yet. Try “show numbers”, “scroll down” or “open Notepad”.</p></main>
+</div>
+<main id="log" class="log" aria-live="polite"><p class="empty" id="empty">Each thing you say lands here, with every word labelled by the job it does. Try <b>“show numbers”</b>, <b>“scroll down”</b> or <b>“open Notepad”</b>.</p></main>
 <form class="try" id="f"><input id="t" placeholder="Or type a phrase to try it" autocomplete="off" aria-label="Phrase to try"><button>Try</button></form>
 <details class="help" id="help"><summary>What you can say <span>Tap one to put it in the box <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></summary><div class="say" id="say"></div></details>
-<script src="/annyang.js"></script><script src="/phrases.js"></script><script src="/page.js"></script>
+<script src="/annyang.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script>
 </body></html>

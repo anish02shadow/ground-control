@@ -10,12 +10,13 @@ using FlaUI.Core; using FlaUI.Core.AutomationElements; using FlaUI.Core.Definiti
 using Ocr = global::Windows.Media.Ocr; using Wgi = global::Windows.Graphics.Imaging; using Smtc = global::Windows.Media.Control;
 
 // The two see-through windows the person sees: the caption bar near the bottom of the screen and the yellow
-// number tags. Same look as the app window and the website: slate bar, "phrase" -> result, yellow tags.
+// number tags. Same look as the app window and the website: a navy strip with the logo's yellow down its
+// left edge, "phrase" -> result, and yellow number tags.
 // Drawn with per-pixel alpha (UpdateLayeredWindow) so rounded corners and shadows are smooth.
 class Overlay : Form {
   public string Message = ""; public List<KeyValuePair<Point, string>> Marks = new List<KeyValuePair<Point, string>>(); public List<Rectangle> Cells = new List<Rectangle>(); readonly bool numbers;
-  static readonly Color Slate = Color.FromArgb(20, 27, 37), Edge = Color.FromArgb(46, 58, 77), Ink = Color.FromArgb(232, 237, 243), Soft = Color.FromArgb(163, 175, 192),
-    Tag = Color.FromArgb(255, 194, 26), TagInk = Color.FromArgb(20, 27, 37), Done = Color.FromArgb(111, 211, 155), Fail = Color.FromArgb(255, 143, 122);
+  static readonly Color Slate = Color.FromArgb(12, 19, 56), Edge = Color.FromArgb(34, 54, 196), Ink = Color.FromArgb(255, 255, 255), Soft = Color.FromArgb(201, 211, 255),
+    Tag = Color.FromArgb(255, 194, 26), TagInk = Color.FromArgb(12, 19, 56), Done = Color.FromArgb(111, 211, 155), Fail = Color.FromArgb(255, 143, 122);
   public static float S = 1; // screen scale (1 at 96 dpi)
   public Overlay(bool numbers) {
     this.numbers = numbers; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; TopMost = true; StartPosition = FormStartPosition.Manual; AutoScaleMode = AutoScaleMode.None; Text = "Ground Control overlay";
@@ -29,6 +30,8 @@ class Overlay : Form {
 
   static FontFamily Family(params string[] names) { foreach (var n in names) { try { return new FontFamily(n); } catch (ArgumentException) { } } return FontFamily.GenericSansSerif; }
   static readonly FontFamily Face = Family("Segoe UI Variable Text", "Segoe UI");
+  static readonly FontFamily Sign = Family("Bahnschrift", "Segoe UI"); // Windows' own DIN face, close to the website's signage letters
+  static Font SignFont(float px) { foreach (var st in new[] { FontStyle.Bold, FontStyle.Regular }) if (Sign.IsStyleAvailable(st)) return new Font(Sign, px, st, GraphicsUnit.Pixel); return new Font(Face, px, FontStyle.Bold, GraphicsUnit.Pixel); }
   static GraphicsPath Round(RectangleF r, float rad) {
     var p = new GraphicsPath(); float d = rad * 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
   }
@@ -52,8 +55,12 @@ class Overlay : Form {
       g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(Color.Transparent);
       var box = new RectangleF(margin, margin, w, h); float rad = 16 * s;
       Shadow(g, box, rad, 18 * s, 8 * s, 110);
-      using (var p = Round(box, rad)) { using (var b = new SolidBrush(Color.FromArgb(248, Slate))) g.FillPath(b, p); using (var pen = new Pen(Color.FromArgb(160, Edge), 1)) g.DrawPath(pen, p); }
-      using (var plain = new Font(Face, 19 * s, FontStyle.Regular, GraphicsUnit.Pixel)) using (var bold = new Font(Face, 19 * s, FontStyle.Bold, GraphicsUnit.Pixel)) {
+      using (var p = Round(box, rad)) {
+        using (var b = new SolidBrush(Color.FromArgb(248, Slate))) g.FillPath(b, p);
+        g.SetClip(p); using (var lit = new SolidBrush(Tag)) g.FillRectangle(lit, box.X, box.Y, 8 * s, box.Height); g.ResetClip(); // the live edge of the strip
+        using (var pen = new Pen(Color.FromArgb(200, Edge), 1.5f * s)) g.DrawPath(pen, p);
+      }
+      using (var plain = new Font(Face, 19 * s, FontStyle.Regular, GraphicsUnit.Pixel)) using (var bold = SignFont(22 * s)) {
         var fmt = StringFormat.GenericTypographic; fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
         for (int i = 0; i < lines.Length; i++) {
           float y = margin + pad + i * lineH + (lineH - 19 * s * 1.33f) / 2, room = w - 2 * pad; var q = lines[i].Split('\x1d');
@@ -88,7 +95,7 @@ class Overlay : Form {
     using (var g = Graphics.FromImage(bmp)) {
       g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit; g.Clear(Color.Transparent); float s = S;
       using (var pen = new Pen(Tag, 2 * s)) foreach (var c in Cells) g.DrawRectangle(pen, c.X - Left, c.Y - Top, c.Width, c.Height);
-      using (var f = new Font(Face, 15 * s, FontStyle.Bold, GraphicsUnit.Pixel)) using (var fill = new SolidBrush(Tag)) using (var ink = new SolidBrush(TagInk)) using (var line = new Pen(TagInk, 2 * s)) {
+      using (var f = SignFont(16 * s)) using (var fill = new SolidBrush(Tag)) using (var ink = new SolidBrush(TagInk)) using (var line = new Pen(TagInk, 2 * s)) {
         var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
         foreach (var m in Marks) {
           float th = 26 * s, tw = Math.Max(th, g.MeasureString(m.Value, f).Width + 8 * s);

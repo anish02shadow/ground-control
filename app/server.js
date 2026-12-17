@@ -6,14 +6,17 @@ const actions = require('./actions');
 const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const FILES = { '/annyang.js': 'vendor/annyang.iife.min.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
-  ...Object.fromEntries(['familjen-grotesk-latin-wght-normal', 'atkinson-hyperlegible-next-latin-wght-normal', 'atkinson-hyperlegible-next-latin-wght-italic'].map((f) => [`/ui/fonts/${f}.woff2`, `ui/fonts/${f}.woff2`])) };
+  ...Object.fromEntries(['big-shoulders-display-latin-wght-normal', 'b612-latin-400-normal', 'b612-latin-700-normal'].map((f) => [`/ui/fonts/${f}.woff2`, `ui/fonts/${f}.woff2`])) };
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
+// The window draws each phrase as a strip of labelled words, using the same phrase rules as the laptop side.
+const PARSER = `(function () {\n  var defs = {\n${['words', 'parse'].map((n) => `'./${n}': function (module, exports, require) {\n${fs.readFileSync(path.join(__dirname, n + '.js'), 'utf8')}\n}`).join(',\n')}\n  }, cache = {};\n  function req(n) { if (cache[n]) return cache[n].exports; var m = (cache[n] = { exports: {} }); defs[n](m, m.exports, req); return m.exports; }\n  window.GroundControl = req('./parse');\n})();\n`;
 const LOG = path.join(__dirname, 'log.txt');
 const listeners = new Set();
 const server = http.createServer((req, res) => {
   const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
   if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
   if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
+  if (req.method === 'GET' && req.url === '/parse.js') return end(200, TYPES['.js'], PARSER);
   if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
   if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write('\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command
   // Only our own page knows the token, so other websites can't send commands.

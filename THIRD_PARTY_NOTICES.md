@@ -12,8 +12,8 @@ In the download, `app/`, `lib/` and `node_modules/` are inside `program/`.
 | FlaUI 5.0.0 (reads what is on screen through Windows accessibility) | `app/vendor/FlaUI.*.dll`, `app/vendor/Interop.UIAutomationClient.dll` | MIT, Copyright (c) 2016-2024 the FlaUI authors |
 | systeminformation 5.33.34 (battery, Wi-Fi and system details) | `node_modules/systeminformation` | MIT, Copyright (c) 2014-2026 Sebastian Hildebrandt |
 | screenshot-desktop 1.15.8 ("save a screenshot") | `node_modules/screenshot-desktop` | MIT, Copyright (c) Ben Evans |
-| Familjen Grotesk (font) | `app/ui/fonts/` | SIL Open Font License 1.1, full text in `app/ui/fonts/OFL.txt` |
-| Atkinson Hyperlegible Next (font) | `app/ui/fonts/` | SIL Open Font License 1.1, full text in `app/ui/fonts/OFL.txt` |
+| Big Shoulders Display (font) | `app/ui/fonts/` | SIL Open Font License 1.1, full text in `app/ui/fonts/OFL.txt` |
+| B612 (font) | `app/ui/fonts/` | SIL Open Font License 1.1, full text in `app/ui/fonts/OFL.txt` |
 
 Speech is turned into words by the speech service built into Chrome or Edge, under that browser's own terms.
 Ground Control does not include it and sends nothing to its makers.
