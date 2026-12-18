@@ -68,6 +68,12 @@ Push a tag like `v0.1.0` and the **Build Windows download** workflow builds `Gro
 publishes a release with it. The download link above always points at the newest release. Run the workflow by hand
 for a draft release instead.
 
+## Help make it better
+
+Ideas, new phrases and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests and where
+things are, and the [code of conduct](CODE_OF_CONDUCT.md). Found a security problem? Please report it privately, as
+[SECURITY.md](SECURITY.md) says.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). The parts Ground Control is built from keep their own licences:

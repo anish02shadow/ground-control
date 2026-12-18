@@ -1,0 +1,9 @@
+# Text files are stored with LF line endings.
+* text=auto
+# Windows reads the launcher with CRLF line endings, so it is kept exactly as it is.
+*.cmd -text
+# Binary files.
+*.png binary
+*.ico binary
+*.dll binary
+*.woff2 binary
