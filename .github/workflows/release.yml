@@ -55,7 +55,7 @@ jobs:
         shell: bash
         env:
           NODE_LICENSE: node-LICENSE.txt
-        run: node packaging/build.js dist/GroundControl
+        run: node packaging/build.js dist/GroundControl --exe
 
       # A check, and it builds the screen helper ahead of time so the first start is quicker. If the build
       # machine can't run it, the download still works: the helper is then built on the first start.
