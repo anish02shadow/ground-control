@@ -5,10 +5,13 @@
   "description": "Control Windows with your voice. No AI.",
   "license": "MIT",
   "repository": "github:anish02shadow/ground-control",
+  "homepage": "https://github.com/anish02shadow/ground-control#readme",
+  "bugs": "https://github.com/anish02shadow/ground-control/issues",
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node app/server.js",
-    "test": "node app/test.js && node app/test-screen.js"
+    "test": "node app/test.js && node app/test-screen.js && node packaging/icons.js --check",
+    "icons": "node packaging/icons.js"
   },
   "dependencies": {
     "screenshot-desktop": "1.15.8",
