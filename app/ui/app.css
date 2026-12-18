@@ -75,6 +75,8 @@ ol { padding: 0; list-style: none; }
 body[data-mic="listening"] .pill, body[data-mic="hearing"] .pill { border-color: rgba(255, 91, 20, .4); color: var(--or-ink); }
 body[data-mic="listening"] .pill i, body[data-mic="hearing"] .pill i { background: var(--or); box-shadow: 0 0 0 3px rgba(255, 91, 20, .18); }
 body[data-mic="hearing"] .pill i { animation: blink 1s steps(2) infinite; }
+body[data-mic="ready"] .pill { border-color: rgba(255, 91, 20, .4); color: var(--or-ink); }
+body[data-mic="ready"] .pill i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--or); } /* push-to-talk: waiting for the key */
 body[data-mic="error"] .pill { color: var(--or-ink); border-color: rgba(255, 91, 20, .4); }
 body[data-mic="error"] .pill i { background: var(--or-ink); }
 .icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--mut); transition: color 120ms var(--ease), border-color 120ms var(--ease); }

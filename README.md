@@ -20,7 +20,8 @@ you say against plain rules on your own computer. It doesn't send your screen or
 2. Open the **GroundControl** folder and double-click **GroundControl.exe**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**. Ground Control isn't signed with a
    paid certificate yet, so Windows doesn't know it. You only do this once.
-4. Press **Start listening** and allow the microphone. Click on the app you want to control, and talk to it.
+4. Press **Start listening** and allow the microphone. Click on the app you want to control, then hold **Right Ctrl**,
+   say what you want, and let go. It runs when you let go.
 
 The first start takes about a minute while it builds its screen helper. After that it opens in seconds.
 Nothing is installed: to remove it, delete the folder. What's new in each version is on the
@@ -41,7 +42,20 @@ Nothing is installed: to remove it, delete the folder. What's new in each versio
 | volume 30, mute, turn on night light | laptop settings |
 | open Notepad and type hello | several steps in one go |
 | cancel that, stop | drops the last command, or all of them |
-| stop listening, start listening | pauses and carries on |
+| stop listening, start listening | pauses and carries on (when it's always listening) |
+
+## Push-to-talk
+
+Ground Control listens only while you hold a key, so a TV or people talking nearby can't set it off. Hold **Right Ctrl**,
+speak, and let go: what you said runs then. If you press another key while holding it, like Right Ctrl+C, that's a
+shortcut, so what it heard is dropped.
+
+The gear at the top has two settings for it:
+
+- **Key to hold:** Right Ctrl, Right Shift, Caps Lock, F8, F9, Scroll Lock or Pause. Laptops with a Copilot key often
+  have no Right Ctrl, so pick Caps Lock there. Caps Lock and the F keys don't do their usual job while Ground Control
+  is listening for them.
+- **Talking:** **Always listening** works the old way: the microphone stays on and you just talk.
 
 There are hundreds more, for VS Code, the terminal and git, timers, sums and more. The window lists them all under
 **All you can say** (the same list is in [app/phrases.js](app/phrases.js)), and you can type a command in the box at
@@ -67,8 +81,10 @@ the bottom to try it without speaking.
 ## If something isn't working
 
 - **Windows protected your PC:** choose **More info**, then **Run anyway**.
-- **It doesn't hear you:** check the microphone is allowed for Chrome or Edge, and that the pill at the top says
-  Listening. Say "start listening" if it's Paused.
+- **It doesn't hear you:** check the microphone is allowed for Chrome or Edge, and that you're holding the key the pill
+  at the top names while you speak. With always listening on, say "start listening" if it's Paused.
+- **Holding the key does nothing:** apps running as administrator can keep their keys from Ground Control. Click
+  another window, or pick another key in the gear menu.
 - **It can't click inside a window:** Windows doesn't let normal programs control windows that run as administrator.
   In apps that don't name their buttons, say "show numbers" or "show grid".
 - **It uses Chrome but you want Edge:** start it with `GroundControl.exe edge`.

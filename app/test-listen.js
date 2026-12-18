@@ -80,4 +80,34 @@ function Rig(o = {}) {
   const r = Rig({ starts: false }); r.ear.start(); r.clock.tick(60000); eq(r.made.length, 1, 'no restarts before the microphone is allowed');
 }
 
+{ // push-to-talk: the key is let go mid-phrase, and the last words still come through once
+  const r = Rig(); r.ear.start(); const a = r.cur(); a.say('open note'); r.ear.finish();
+  eq([r.got.slice(-1)[0], a.calls], ['=open note', ['start', 'stop']], 'let go: asked to stop and the words are settled');
+  r.clock.tick(20000); eq([r.made.length, r.ear.listening], [1, false], 'nothing starts again after letting go');
+  a.say('late', true); eq(r.got.includes('=late'), false, 'nothing after it ended');
+}
+{ // push-to-talk: the recognizer doesn't end when asked, so the half-heard words are handed over as they are
+  const r = Rig({ stopEnds: false }); r.ear.start(); const a = r.cur(); a.say('volume thirty'); r.ear.finish();
+  r.clock.tick(1400); eq(r.got.includes('=volume thirty'), false, 'waits for the recognizer first');
+  a.say('volume 30', true); eq(r.got.slice(-1), ['=volume 30'], 'its own settled words win if they come in time');
+  r.clock.tick(200); eq([a.calls, r.got.filter((g) => g[0] === '=').length], [['start', 'stop', 'abort'], 1], 'then thrown away, words sent once');
+}
+{ // push-to-talk: no settled words in time
+  const r = Rig({ stopEnds: false }); r.ear.start(); const a = r.cur(); a.say('scroll down'); r.ear.finish(); r.clock.tick(1500);
+  eq(r.got.slice(-1), ['=scroll down'], 'half-heard words handed over after 1.5 s');
+}
+{ // push-to-talk: pressed again before the last phrase was settled; the last one is sent first, then the new one listens
+  const r = Rig({ stopEnds: false }); r.ear.start(); const a = r.cur(); a.say('open notepad'); r.ear.finish(); r.clock.tick(300);
+  r.ear.start(); const b = r.cur(); eq([r.got.slice(-2), r.made.length], [['=open notepad', 'start'], 2], 'old phrase sent, new recognizer started');
+  b.say('type hello', true); eq(r.got.slice(-1), ['=type hello'], 'new phrase heard');
+}
+{ // push-to-talk: cancelled (another key was pressed while holding): what was heard is dropped
+  const r = Rig({ stopEnds: false }); r.ear.start(); const a = r.cur(); a.say('copy'); r.ear.finish(); r.ear.stop(); r.clock.tick(5000);
+  eq(r.got.some((g) => g[0] === '='), false, 'nothing sent after a cancel');
+  const q = Rig(); q.ear.start(); q.cur().say('copy'); q.ear.stop(); q.clock.tick(5000); eq(q.got.some((g) => g[0] === '='), false, 'nor when cancelled while held');
+}
+{ // push-to-talk: let go before the recognizer even began
+  const r = Rig({ starts: false }); r.ear.start(); r.ear.finish(); r.clock.tick(5000); eq([r.got.length, r.made.length], [0, 1], 'nothing sent, nothing restarted');
+}
+
 console.log(`${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);

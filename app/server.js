@@ -15,6 +15,7 @@ const PARSER = `(function () {\n  var defs = {\n${['words', 'parse'].map((n) => 
 const LOG = path.join(__dirname, 'log.txt');
 const listeners = new Set(); let seen = null;
 actions.onQueue((l) => { const line = JSON.stringify({ type: 'queue', ...l }) + '\n'; for (const c of listeners) c.write(line); });
+actions.onKey((state) => { const line = JSON.stringify({ type: 'ptt', state }) + '\n'; for (const c of listeners) c.write(line); }); // the push-to-talk key went down, up, or was part of a shortcut
 const server = http.createServer((req, res) => {
   const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
   if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
@@ -30,6 +31,12 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/drop' && req.headers['x-voice-token'] === TOKEN) {
     let b = ''; req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
     req.on('end', () => { let n; try { n = Number(JSON.parse(b).n); } catch { return end(400, 'text/plain', 'bad'); } end(200, 'application/json', JSON.stringify({ dropped: actions.dropOne(n) })); });
+    return;
+  }
+  // Push-to-talk: which key to hold, or "off".
+  if (req.method === 'POST' && req.url === '/ptt' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+    req.on('end', async () => { let key; try { key = String(JSON.parse(b).key); } catch { return end(400, 'text/plain', 'bad'); } end(200, 'application/json', JSON.stringify(await actions.pushToTalk(key))); });
     return;
   }
   // Only our own page knows the token, so other websites can't send commands.

@@ -8,6 +8,10 @@
 //   - if it doesn't end within KILL_MS, it is thrown away and a new one starts;
 //   - if a restart doesn't begin within START_MS, it is tried again with a new one.
 // Every start uses a new recognizer, and anything an old one says late is ignored.
+//
+// Push-to-talk uses finish() when the key is let go: listening stops, but what was said still comes through. The
+// recognizer is asked to stop, which makes it settle the last words; if it hasn't ended within KILL_MS, the words it
+// was still hearing are handed over as they are.
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.GroundListen = make(); })(typeof self !== 'undefined' ? self : this, function () {
   const TIMES = { STUCK_MS: 3000, LONG_MS: 15000, KILL_MS: 1500, START_MS: 4000, GAP_MS: 1000 };
   const nop = () => {};
@@ -17,7 +21,7 @@
     const T = { ...TIMES, ...(o.times || {}) };
     const clock = o.clock || { now: () => Date.now(), set: (f, ms) => setTimeout(f, ms), clear: (t) => clearTimeout(t) };
     const on = { start: o.onStart || nop, sound: o.onSound || nop, interim: o.onInterim || nop, final: o.onFinal || nop, reset: o.onReset || nop, error: o.onError || nop };
-    let want = false, rec = null, lang = o.lang || 'en-US', startedAt = 0, everStarted = false, seen = 0, words = '', since = 0, made = 0;
+    let want = false, rec = null, closing = null, lang = o.lang || 'en-US', startedAt = 0, everStarted = false, seen = 0, words = '', since = 0, made = 0;
     const timer = { stuck: 0, kill: 0, wait: 0, again: 0 };
     const clear = (k) => { if (timer[k]) clock.clear(timer[k]); timer[k] = 0; };
     const later = (k, ms, f) => { clear(k); timer[k] = clock.set(() => { timer[k] = 0; f(); }, Math.max(0, ms)); };
@@ -41,6 +45,19 @@
       later('kill', T.KILL_MS, () => { if (rec === r && want) { lost(); begin(); } });
     }
 
+    // The recognizer let go by finish() is done: hand over any words it never settled, and throw it away.
+    function settle(ended) {
+      const r = closing; if (!r) return; closing = null; clear('kill'); clear('stuck');
+      r.onstart = r.onsoundstart = r.onresult = r.onerror = r.onend = null;
+      if (!ended) try { r.abort(); } catch { /* already ended */ }
+      const w = words; words = ''; if (w) on.final([w]);
+    }
+    function forget() { // the same, but what it heard is thrown away too (push-to-talk cancelled)
+      const r = closing; if (!r) return; closing = null; clear('kill');
+      r.onstart = r.onsoundstart = r.onresult = r.onerror = r.onend = null;
+      try { r.abort(); } catch { /* already ended */ }
+    }
+
     function drop() {
       clear('stuck'); clear('kill'); clear('wait'); clear('again');
       const r = rec; rec = null; if (!r) return;
@@ -53,7 +70,7 @@
       drop(); if (!want) return;
       const r = new o.Recognition(); made++;
       r.continuous = true; r.interimResults = true; r.maxAlternatives = 5; r.lang = lang;
-      const mine = (f) => (e) => { if (rec === r) f(e); };
+      const mine = (f) => (e) => { if (rec === r || closing === r) f(e); };
       r.onstart = mine(() => { clear('wait'); everStarted = true; seen = 0; on.start(); });
       r.onsoundstart = mine(() => on.sound());
       r.onresult = mine((e) => {
@@ -72,6 +89,7 @@
         else if (k === 'audio-capture') on.error('mic');
       });
       r.onend = mine(() => {
+        if (closing === r) return settle(true);
         lost(); clear('kill'); clear('wait');
         r.onstart = r.onsoundstart = r.onresult = r.onerror = r.onend = null; rec = null; // it is done; the next start makes a new one
         if (!want) return;
@@ -85,8 +103,15 @@
     }
 
     return {
-      start(l) { if (l) lang = l; want = true; words = ''; begin(); },
-      stop() { want = false; words = ''; drop(); },
+      start(l) { settle(); if (l) lang = l; want = true; words = ''; begin(); },
+      stop() { want = false; forget(); words = ''; drop(); },
+      // Stop listening, but still hand over what was being said (push-to-talk: the key was let go).
+      finish() {
+        want = false; clear('wait'); clear('again'); clear('stuck');
+        const r = rec; rec = null; if (!r) { lost(); return; }
+        closing = r; try { r.stop(); } catch { /* already stopping */ }
+        later('kill', T.KILL_MS, () => settle());
+      },
       get listening() { return want; },
       get made() { return made; }, // how many recognizers it has used, for the tests
     };

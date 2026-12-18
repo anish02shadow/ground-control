@@ -10,6 +10,8 @@
   <button class="icon" id="gear" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="menu" id="settings" hidden>
     <label>Language<select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label>
+    <label>Talking<select id="talk"><option value="hold">Hold a key to talk</option><option value="always">Always listening</option></select></label>
+    <label id="keyRow">Key to hold<select id="pttKey"><option value="rctrl">Right Ctrl</option><option value="rshift">Right Shift</option><option value="capslock">Caps Lock</option><option value="f8">F8</option><option value="f9">F9</option><option value="scroll">Scroll Lock</option><option value="pause">Pause</option></select></label>
     <label>Look<select id="theme"><option value="">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </div>
 </header>
@@ -33,7 +35,7 @@
       <ol class="first">
         <li data-step="mic"><i>1</i>Allow the microphone</li>
         <li data-step="window"><i>2</i>Click Start, then click into any app</li>
-        <li data-step="numbers"><i>3</i>Say “show numbers”, then say a number</li>
+        <li data-step="numbers"><i>3</i><span id="step3">Say “show numbers”, then say a number</span></li>
       </ol>
     </div>
     <h2 class="sec">Try saying</h2>

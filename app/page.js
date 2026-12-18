@@ -2,6 +2,12 @@ const $ = (id) => document.getElementById(id), token = document.querySelector('m
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const H = { 'x-voice-token': token };
 let on = false, paused = false;
+// Push-to-talk: listen only while a key is held (the default), or all the time.
+const KEYS = { rctrl: 'Right Ctrl', rshift: 'Right Shift', capslock: 'Caps Lock', f8: 'F8', f9: 'F9', scroll: 'Scroll Lock', pause: 'Pause' };
+const hold = () => (localStorage.talk || 'hold') === 'hold', keyName = () => KEYS[localStorage.pttKey] || KEYS.rctrl;
+let held = false, kept = [], holdT = 0;
+// The line under the words: what to do next.
+const hint = () => (!hold() ? 'Say “stop listening” to pause' : held ? `Let go of ${keyName()} to run it` : `Hold ${keyName()} to talk`);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const svg = (d, w = 2.2) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; return s; };
 const ICON = { ok: 'M5 12.5l4.5 4.5L19 7.5', bad: 'M12 6v7.5M12 18h.01', ask: 'M9.2 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4M12 18h.01', no: 'M7 12h10', x: 'M6 6l12 12M18 6L6 18' };
@@ -74,6 +80,14 @@ dark.addEventListener('change', (e) => { if (!localStorage.theme) root.dataset.t
 $('lang').value = localStorage.lang || 'en-IN';
 const langName = () => { $('langBtn').textContent = $('lang').selectedOptions[0].textContent; };
 langName();
+$('talk').value = hold() ? 'hold' : 'always'; $('pttKey').value = KEYS[localStorage.pttKey] ? localStorage.pttKey : 'rctrl';
+function talkLabels() {
+  $('keyRow').hidden = !hold();
+  $('step3').textContent = hold() ? `Hold ${keyName()}, say “show numbers”, then let go and do the same with a number` : 'Say “show numbers”, then say a number';
+}
+talkLabels();
+$('talk').onchange = () => { localStorage.talk = $('talk').value; talkLabels(); if (on) go(); };
+$('pttKey').onchange = () => { localStorage.pttKey = $('pttKey').value; talkLabels(); if (on) go(); };
 const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
 $('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
 $('langBtn').onclick = (e) => { e.stopPropagation(); menu(true); $('lang').focus(); };
@@ -109,16 +123,17 @@ navigator.permissions?.query({ name: 'microphone' }).then((p) => { const c = () 
 // ---- Status: the pill, the card and the line under it ---------------------------------------------
 // mic: off | listening | hearing | paused | error. The page's look follows it.
 const PILL = { off: 'Off', listening: 'Listening', hearing: 'Listening', paused: 'Paused', error: 'Not listening' };
+const pill = (mic) => (mic === 'ready' ? `Hold ${keyName()}` : PILL[mic] || mic);
 function state(t, mic) {
   $('state').textContent = t;
-  if (mic) { document.body.dataset.mic = mic; $('pillText').textContent = PILL[mic] || mic; }
-  $('kicker').textContent = !on ? '' : document.body.dataset.mic === 'hearing' ? 'Hearing you' : document.body.dataset.mic === 'paused' ? 'Paused' : 'Listening';
+  if (mic) { document.body.dataset.mic = mic; $('pillText').textContent = pill(mic); }
+  $('kicker').textContent = !on ? '' : document.body.dataset.mic === 'hearing' ? 'Hearing you' : document.body.dataset.mic === 'paused' ? 'Paused' : document.body.dataset.mic === 'ready' ? 'Ready' : 'Listening';
 }
 // What it is hearing right now. Words that have settled are dark; the ones speech recognition may still change are grey.
 let lastHeard = [], idleT = 0;
 function live(text, final) {
   clearTimeout(idleT); const h = $('heard');
-  if (!text) { if (on && document.body.dataset.mic === 'hearing') state('Say “stop listening” to pause', 'listening'); h.classList.add('idle'); $('said').textContent = paused ? 'Say “start listening” to carry on' : 'Speak to the window in front'; $('tail').textContent = ''; lastHeard = []; return; }
+  if (!text) { if (on && document.body.dataset.mic === 'hearing') state(hint(), hold() && !held ? 'ready' : 'listening'); h.classList.add('idle'); $('said').textContent = paused ? 'Say “start listening” to carry on' : hold() && !held ? `Hold ${keyName()} and speak` : 'Speak to the window in front'; $('tail').textContent = ''; lastHeard = []; return; }
   h.classList.remove('idle');
   const w = text.trim().split(/\s+/); let k = 0; while (k < w.length && k < lastHeard.length && w[k].toLowerCase() === lastHeard[k].toLowerCase()) k++;
   if (final) k = w.length; lastHeard = w;
@@ -209,8 +224,9 @@ function done(r) {
 }
 function finished(r) {
   if (r.type === 'queue') return lineUp(r);
+  if (r.type === 'ptt') return key(r.state);
   done(r);
-  if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state('Say “stop listening” to pause', 'listening'); }
+  if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state(hint(), hold() && !held ? 'ready' : 'listening'); }
 }
 (async function results() { // results and the line-up arrive here whenever they change
   for (;;) { try { const rd = (await fetch('/results', { headers: H })).body.pipeThrough(new TextDecoderStream()).getReader(); let buf = ''; for (;;) { const { value, done: end } = await rd.read(); if (end) break; buf += value; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) if (l.trim()) finished(JSON.parse(l)); } } catch {} await new Promise((r) => setTimeout(r, 1000)); }
@@ -236,10 +252,10 @@ const blocked = () => stop('The microphone is blocked. Allow it from the icon in
 // listen.js keeps recognition running and restarts it when it gets stuck on a word, so new words always come through.
 const ear = SR && GroundListen.create({
   Recognition: SR,
-  onStart: () => { step('mic'); if (!paused) state('Say “stop listening” to pause', 'listening'); },
-  onSound: () => { if (!paused) state('Say “stop listening” to pause', 'hearing'); },
-  onInterim: (text) => { if (paused) return; live(text); if (document.body.dataset.mic !== 'hearing') state('Say “stop listening” to pause', 'hearing'); }, // words show while you are still saying them
-  onFinal: (all) => { live(all[0], true); heard(all); },
+  onStart: () => { step('mic'); if (!paused) state(hint(), held ? 'hearing' : 'listening'); },
+  onSound: () => { if (!paused) state(hint(), 'hearing'); },
+  onInterim: (text) => { if (paused) return; live(text); if (document.body.dataset.mic !== 'hearing') state(hint(), 'hearing'); }, // words show while you are still saying them
+  onFinal: (all) => { live(all[0], true); if (held) kept.push(all); else heard(all); }, // while the key is held, commands wait for it to be let go
   onReset: () => live(''), // the half-heard words were dropped, so they don't stay on screen
   onError: (kind) => {
     if (kind === 'blocked') blocked();
@@ -248,17 +264,39 @@ const ear = SR && GroundListen.create({
   },
 });
 if (!ear) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
+// Push-to-talk: the key went down (listen), up (stop, and run what was said) or was part of a shortcut like Right Ctrl+C
+// (drop what was heard). Commands said while it is held wait until it is let go, so the key never mixes with the keys
+// Ground Control presses.
+const arm = (k) => fetch('/ptt', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((r) => { if (!r.ok && on) state(r.message, 'error'); }).catch(() => {});
+function key(s) {
+  if (!on || !hold() || !ear) return;
+  if (s === 'down') {
+    if (held) return; held = true; kept = []; paused = false; ear.start($('lang').value); live(''); state(hint(), 'hearing');
+    clearTimeout(holdT); holdT = setTimeout(() => key('up'), 60000); // a let-go that never came
+  } else if (s === 'up' || s === 'cancel') {
+    if (!held) return; held = false; clearTimeout(holdT);
+    if (s === 'up') { ear.finish(); const k = kept; kept = []; for (const all of k) heard(all); } else { ear.stop(); kept = []; live(''); }
+    state(hint(), 'ready');
+  }
+}
 function stop(msg, mic) {
-  on = false; ear.stop(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
+  on = false; held = false; kept = []; clearTimeout(holdT); arm('off'); ear.stop(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
   label('Start listening'); $('go').setAttribute('aria-pressed', 'false');
   state(msg || 'Then click the window you want to control', mic || 'off'); talkingTo(null);
 }
 function go() {
-  quiet(); on = true; paused = false; document.body.classList.add('on');
-  ear.start($('lang').value); // the microphone stays open between phrases
-  label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state('Say “stop listening” to pause', 'listening'); live('');
-  levels(); watchFront(); talkingTo(null);
+  quiet(); on = true; paused = false; held = false; kept = []; document.body.classList.add('on'); ear.stop();
+  if (hold()) { arm(localStorage.pttKey || 'rctrl'); ask(); } // listens only while the key is held
+  else { arm('off'); ear.start($('lang').value); levels(); } // the microphone stays open between phrases
+  label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state(hint(), hold() ? 'ready' : 'listening'); live('');
+  watchFront(); talkingTo(null);
+}
+// Push-to-talk: asks for the microphone now, while this window is in front, not on the first hold behind another app.
+async function ask() {
+  $('meter').classList.add('guess'); // the bars move while it hears you
+  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); step('mic'); } catch { if (on && hold()) blocked(); }
 }
 $('go').onclick = () => (on ? stop() : go());
 $('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) go(); };
+arm('off'); // a window opened again starts with the key free
 $('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };

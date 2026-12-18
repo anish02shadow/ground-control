@@ -480,6 +480,17 @@ async function runJob({ text, cmds, rest }) {
   say(String(r.message).includes('\n') ? r.message : `${text}\x1d${r.message}${queue.length ? `   (${queue.length} waiting)` : ''}\x1d${r.ok ? 'ok' : 'bad'}`); return { matched: true, id, text, ...r, ms: Date.now() - t };
 }
 const handle = (heard) => submit(heard).done;
+// ---- Push-to-talk ------------------------------------------------------------------------------------------------------------------------------
+// The keys you can hold to talk. Right Ctrl and Right Shift still reach apps (they do nothing alone); the others are kept
+// from apps while push-to-talk is on, so Caps Lock doesn't switch capitals and F8 doesn't do what the app has it for.
+const TALK_KEYS = { rctrl: { vk: 0xa3, name: 'Right Ctrl' }, rshift: { vk: 0xa1, name: 'Right Shift' }, capslock: { vk: 0x14, name: 'Caps Lock', swallow: true },
+  f8: { vk: 0x77, name: 'F8', swallow: true }, f9: { vk: 0x78, name: 'F9', swallow: true }, scroll: { vk: 0x91, name: 'Scroll Lock', swallow: true }, pause: { vk: 0x13, name: 'Pause', swallow: true } };
+async function pushToTalk(key) { // key: one of TALK_KEYS, or 'off'
+  const k = TALK_KEYS[key]; if (!k && key !== 'off') return no('Not a push-to-talk key');
+  try { await helper.watchKey(k ? { vk: k.vk, swallow: !!k.swallow } : null); } catch (e) { return no(e.message); }
+  return ok(k ? `Hold ${k.name} to talk` : 'Push-to-talk is off');
+}
+const onKey = (f) => helper.onKey(f);
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
 function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
-module.exports = { init, stop, handle, submit, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };
+module.exports = { init, stop, handle, submit, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };

@@ -2,6 +2,8 @@
 const { spawn, execFile } = require('child_process');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 let proc = null, buf = '', n = 0; const wait = new Map();
+// Push-to-talk: the key the helper watches (null when off), and who hears when it goes down or up.
+let talk = null; const keyWatchers = new Set();
 function build() {
   const src = fs.readFileSync(path.join(__dirname, 'helper.cs')), V = path.join(__dirname, 'vendor'), bin = path.join(__dirname, 'bin');
   const exe = path.join(bin, `voice-helper-${crypto.createHash('sha1').update(src).digest('hex').slice(0, 10)}.exe`);
@@ -17,11 +19,16 @@ function build() {
 }
 async function start() {
   const exe = await build(); const p = (proc = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })); buf = '';
-  p.on('exit', () => { if (proc === p) proc = null; for (const q of wait.values()) { clearTimeout(q.t); q.no(new Error('The helper stopped.')); } wait.clear(); });
+  p.on('exit', () => {
+    if (proc === p) proc = null; for (const q of wait.values()) { clearTimeout(q.t); q.no(new Error('The helper stopped.')); } wait.clear();
+    if (talk) { for (const f of keyWatchers) f('cancel'); setTimeout(() => { if (!proc && talk) ask('ptt', talk.vk, talk.swallow ? 1 : 0).catch(() => {}); }, 1000).unref(); } // keeps watching the key
+  });
   p.stdout.setEncoding('utf8').on('data', (d) => {
     buf += d; let at;
     while ((at = buf.indexOf('\nend\n')) >= 0) {
-      const lines = buf.slice(0, at).split('\n'); buf = buf.slice(at + 5); const q = wait.get(lines[0]); if (!q) continue;
+      const lines = buf.slice(0, at).split('\n'); buf = buf.slice(at + 5);
+      if (lines[0] === 'ptt') { for (const f of keyWatchers) try { f(lines[1]); } catch {} continue; } // the push-to-talk key, not an answer
+      const q = wait.get(lines[0]); if (!q) continue;
       wait.delete(lines[0]); clearTimeout(q.t); const rows = lines.slice(1).filter(Boolean).map((l) => l.split('\t')), bad = rows.find((r) => r[0] === 'error'); bad ? q.no(new Error(bad[1])) : q.ok(rows);
     }
   });
@@ -34,5 +41,8 @@ async function ask(cmd, ...args) {
     proc.stdin.write([id, cmd, ...args.map((a) => String(a).replace(/[\t\r\n]+/g, ' '))].join('\t') + '\n');
   });
 }
-function stop() { if (proc) { const p = proc; proc = null; p.stdin.end(); setTimeout(() => p.kill(), 500).unref(); } }
-module.exports = { start, ask, stop };
+function stop() { talk = null; if (proc) { const p = proc; proc = null; p.stdin.end(); setTimeout(() => p.kill(), 500).unref(); } }
+// Push-to-talk. key: { vk, swallow } or null to stop watching. f(state) hears 'down', 'up' and 'cancel'.
+async function watchKey(key) { talk = key; if (key || proc) await ask('ptt', key ? key.vk : 0, key && key.swallow ? 1 : 0); }
+function onKey(f) { keyWatchers.add(f); return () => keyWatchers.delete(f); }
+module.exports = { start, ask, stop, watchKey, onKey };

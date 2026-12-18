@@ -588,5 +588,12 @@ for (const l of SAY.trim().split('\n')) { if (l.startsWith('#')) continue; const
   let r = await go('press a', 'press b', 'scroll down', 'press c'); eq(did, ['a', 'b', 'scroll down', 'c'], 'everything said while busy runs, in order'); r = await go('press a', 'press b', 'press c', 'stop'); eq([did.join(), r[1].dropped, r[2].dropped], ['a', true, true], 'stop clears the line');
   r = await go('press a', 'press b', 'cancel that'); eq([did.join(), r[1].message], ['a', 'Cancelled'], 'cancel that drops the last one'); r = await go('press a', 'press b', 'no, press c'); eq(did, ['a', 'c'], 'no, press c replaces the last one'); r = await go('press a', 'press b', 'scroll up instead'); eq(did, ['a', 'scroll up'], 'instead'); r = await go('press a and then press b', 'no press c'); eq(did, ['a', 'c'], 'changing the running task');
   const t0 = Date.now(); r = await go('wait 20 seconds', 'press b', 'stop'); eq([Date.now() - t0 < 1500, r[0].message, did.length], [true, 'Stopped', 0], 'stop ends a running wait'); eq(await go('press a', 'nice weather today').then(() => did.join()), 'a', 'chatter while busy is ignored'); for (const [s, w] of [['no, click Save', 'click Save'], ['I meant scroll up', 'scroll dir=up notches=5'], ['actually open Chrome', 'open Chrome']]) eq(P.correction(s).cmds.map(S).join(), w, s); for (const s of ['type no click save', 'wait 3 seconds', 'no thanks', 'no']) eq(P.correction(s), null, 'not a correction: ' + s); Object.assign(A.DO, real);
+  { // push-to-talk: the keys the window can pick, and which ones are kept from apps
+    const H = require('./helper'), was = H.watchKey, got = []; H.watchKey = async (k) => { got.push(k); };
+    eq((await A.pushToTalk('rctrl')).message, 'Hold Right Ctrl to talk', 'push-to-talk on Right Ctrl'); eq(got[0], { vk: 0xa3, swallow: false }, 'Right Ctrl still reaches apps');
+    await A.pushToTalk('capslock'); eq(got[1], { vk: 0x14, swallow: true }, 'Caps Lock is kept from apps, so capitals do not switch');
+    eq((await A.pushToTalk('off')).ok && got[2], null, 'off stops watching'); eq((await A.pushToTalk('enter')).ok, false, 'only the listed keys'); eq(got.length, 3, 'a wrong key changes nothing');
+    H.watchKey = was;
+  }
   console.log(`${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);
 })();
