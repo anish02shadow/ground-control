@@ -8,6 +8,7 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 
 - [ ] First start: "Get going" shows 3 steps. Allowing the microphone ticks the first; pressing Start and clicking into any app ticks the second; "show numbers" then a number ticks the third. Once all three are ticked the list goes away and stays away.
 - [ ] While you speak, your words appear in the orange card as you say them (still-changing words in grey), and the little bars move with your voice.
+- [ ] Say a word and stop halfway, or say "take" with a fan or music in the background. If the grey word stays, it clears within about 5 seconds, and the next thing you say (like "scroll down") shows and runs. Keep it listening for 10 minutes with some pauses: new words still come through.
 - [ ] The pill at the top says Off, Listening or Paused, matching what it does. "stop listening" pauses it; "start listening" carries on.
 - [ ] Click into Notepad, then into Chrome: the line under the card says "Talking to Notepad", then "Talking to Google Chrome · <page>" within about two seconds. Clicking the Ground Control window itself does not change it.
 - [ ] Say "click File then click Save as" and straight after "type hello": the first shows under **Now** with a spinner, the second waits with a number and a ×. Press the ×: it moves to Done as "Cancelled" and is never typed.

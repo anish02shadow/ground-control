@@ -45,7 +45,8 @@ The window lists them all under **All you can say**, and you can type a command 
 ## How it works
 
 - `app/server.js` serves the small window on `127.0.0.1` only and opens it in Chrome or Edge.
-- The browser hears you (the Web Speech API, through [annyang](https://github.com/TalAter/annyang)) and sends the words to the server.
+- The browser hears you (the Web Speech API) and sends the words to the server. `app/listen.js` keeps it listening and
+  starts it again if it gets stuck on a word.
 - `app/parse.js` turns the words into commands with plain rules; `app/resolve.js` finds what you named on screen.
 - `app/helper.cs` is a small Windows helper, compiled on the first start with the C# compiler that comes with Windows.
   It reads the screen through Windows accessibility ([FlaUI](https://github.com/FlaUI/FlaUI)), clicks, types and draws the numbers and the caption.
