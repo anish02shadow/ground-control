@@ -85,11 +85,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # The release notes are docs/release-notes/<tag>.md when that file exists.
+          NOTES="docs/release-notes/$TAG.md"
+          if [ ! -f "$NOTES" ]; then
+            NOTES=default-notes.md
+            echo "Control Windows with your voice, no AI. Download GroundControl-Windows.zip, unzip it and double-click GroundControl.exe. README.txt inside has the rest." > "$NOTES"
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" GroundControl-Windows.zip --clobber
+            gh release edit "$TAG" --notes-file "$NOTES"
           else
-            gh release create "$TAG" GroundControl-Windows.zip $DRAFT --target "$GITHUB_SHA" --title "Ground Control $TAG" \
-              --notes "Control Windows with your voice, no AI. Download GroundControl-Windows.zip, unzip it and double-click GroundControl.exe. README.txt inside has the rest."
+            gh release create "$TAG" GroundControl-Windows.zip $DRAFT --target "$GITHUB_SHA" --title "Ground Control $TAG" --notes-file "$NOTES"
           fi
 
       - uses: actions/upload-artifact@v4
