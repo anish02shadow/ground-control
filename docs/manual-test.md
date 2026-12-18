@@ -1,0 +1,133 @@
+# Trying Ground Control on Windows
+
+The automatic tests check that every phrase is understood and that the video commands pick the right button or key on a pretend screen. They can't press anything on a real Windows screen, so this list is for a person at the laptop. It takes about 15 minutes.
+
+Start it with `npm start`, press **Start listening**, and click into the app named in each section. Tick a line when it does what the right-hand side says. If a line fails, note the app, the phrase and what the caption at the bottom of the screen said.
+
+## The window
+
+- [ ] First start: "Get going" shows 3 steps. Allowing the microphone ticks the first; pressing Start and clicking into any app ticks the second; "show numbers" then a number ticks the third. Once all three are ticked the list goes away and stays away.
+- [ ] While you speak, your words appear in the orange card as you say them (still-changing words in grey), and the little bars move with your voice.
+- [ ] The pill at the top says Off, Listening or Paused, matching what it does. "stop listening" pauses it; "start listening" carries on.
+- [ ] Click into Notepad, then into Chrome: the line under the card says "Talking to Notepad", then "Talking to Google Chrome · <page>" within about two seconds. Clicking the Ground Control window itself does not change it.
+- [ ] Say "click File then click Save as" and straight after "type hello": the first shows under **Now** with a spinner, the second waits with a number and a ×. Press the ×: it moves to Done as "Cancelled" and is never typed.
+- [ ] In a window with an Archive button, say "click Archieve": Done shows "Did you mean "Archive"?" with a **Click "Archive"** button. Press it: Archive is clicked.
+- [ ] Say "click Wombat" where nothing is close: Done shows "Can't see" with **Show numbers**. Press it: numbers appear.
+- [ ] Say "hello there": Done shows it greyed out with **See all you can say**, which opens the list.
+- [ ] The gear opens Language and Look. Look: Match Windows, Light or Dark change the window at once. Close Ground Control and start it again: it remembers both.
+- [ ] Type a command in the box at the bottom and press Enter: it runs like a spoken one.
+- [ ] Say ten or more things: the Done list scrolls, nothing overlaps.
+- [ ] The caption at the bottom of the screen is charcoal with an orange edge, fits its words and sits in the middle. With two screens, it shows on the screen of the app you're using. Number tags are orange with white numbers.
+
+## YouTube in Chrome or Edge (start a video, then leave the mouse outside the video)
+
+- [ ] "captions on", then "captions off": captions turn on and off.
+- [ ] Click in YouTube's search box, then say "captions on": captions still turn on and nothing is typed into the search box.
+- [ ] "speed 1.5", then "speed 1": the speed changes (YouTube shows it on the video).
+- [ ] "faster" and "slower": one step each.
+- [ ] "full screen", then "exit full screen".
+- [ ] "pause", "play", "mute", "louder", "volume 30".
+- [ ] "skip ahead 30 seconds", "go back 10 seconds", "seek to 5 minutes".
+- [ ] "next chapter" on a video with chapters.
+- [ ] "quality 1080p", "highest quality".
+- [ ] "subtitles in Hindi" on a video that has Hindi subtitles.
+- [ ] "loop this video", "autoplay off".
+- [ ] "how much time is left".
+- [ ] During an ad: "skip ad" once the Skip button appears.
+
+## Other players
+
+- [ ] Netflix: "full screen", "pause", "skip intro" when the Skip Intro button shows.
+- [ ] VLC: "subtitles on", "faster", "full screen".
+- [ ] Spotify or YouTube Music: "next", "pause", "play".
+
+## Clicking and finding
+
+- [ ] "show numbers", then say a number: that thing is clicked.
+- [ ] "click Subscribe" on a YouTube channel page.
+- [ ] On a long settings page, name a button that's further down without scrolling: it scrolls to it and clicks.
+- [ ] "click the checkbox next to Remember me" on a sign-in page.
+- [ ] "show grid", a number, then "click".
+- [ ] "double click This PC" and "right click Recycle Bin" on the desktop.
+
+## Typing and keys
+
+- [ ] In Notepad: "type hello world", "new line", "select last 3 words", "scratch that", "undo".
+- [ ] "press Control C", "press Windows and R", "press Down 5 times".
+- [ ] "type pizza in the search box" on a page with a search box.
+
+## Apps, tabs and windows
+
+- [ ] "open Notepad and type hello world".
+- [ ] "switch to the YouTube tab", "go to tab 3", "new tab", "close tab".
+- [ ] "go to youtube", "go back", "minimize", "snap left".
+- [ ] "open Downloads folder", "close Chrome".
+
+## Scrolling, menus and popups
+
+- [ ] "scroll down", "scroll down a lot", "go to the top", "scroll until you see Comments".
+- [ ] "keep scrolling", then "stop".
+- [ ] "open the country dropdown", "choose India from the country dropdown".
+- [ ] "accept cookies" and "close the popup" on a site that shows them.
+
+## While it is working
+
+- [ ] "wait 3 seconds then press Enter", then quickly "stop": nothing is pressed.
+- [ ] "press a", "press b", then "cancel that": only a is pressed.
+- [ ] "what's in the queue" while something waits.
+
+## Windows, screen and settings
+
+- [ ] "snap to the top left corner" and "move this window to the left monitor" (needs two screens).
+- [ ] "turn on the magnifier", then "magnifier off".
+- [ ] "take a screenshot of this window": the clipboard holds just that window.
+- [ ] "start screen recording", then "stop screen recording": a video lands in Videos.
+- [ ] "open bluetooth settings" and "turn on night light" open the right Settings page.
+- [ ] "turn on do not disturb", then "turn off do not disturb".
+- [ ] "keep the laptop awake for 2 hours", then "let the laptop sleep".
+- [ ] "turn on battery saver" (on battery), "mute the laptop mic", "unmute the laptop mic".
+- [ ] "switch audio to headphones" with headphones plugged in, then "list audio devices".
+
+## Things that ask "yes" first
+
+- [ ] "empty the recycle bin": it says what it will do. Say "no": the bin is untouched. Say it again, then "yes": the bin is empty.
+- [ ] "restart the laptop", then "cancel": nothing happens. Say "yes" a minute later: still nothing (the question has expired).
+- [ ] "put the laptop to sleep", then "yes": it sleeps.
+- [ ] In File Explorer, select a test file and say "delete permanently": Windows asks, say "yes".
+- [ ] In a terminal, "run git push": it reads the command back and waits for "yes".
+
+## Laptop questions
+
+- [ ] "how much disk space is left", "check memory usage", "what's using the cpu".
+- [ ] "what's my ip address", "how long has the laptop been on", "how's the battery health".
+
+## Browser, files and writing
+
+- [ ] In Chrome or Edge: "show the bookmarks bar", "view page source", "clear browsing data", "reset the zoom".
+- [ ] In File Explorer: "search this folder for invoice", "open a terminal here", "open this folder in VS Code".
+- [ ] In Notepad: "type today's date", "type the time", "select the next 3 words", "delete the next word".
+- [ ] In Word: "center the text", "bullet list", "insert a link". Said in Notepad instead, it asks you to click into Word first.
+
+## VS Code
+
+- [ ] "open the command palette", "go to file app dot js", "go to line 42", "go to symbol render".
+- [ ] "go to definition", "find all references", "rename symbol" on a function name.
+- [ ] "open the terminal" (focus moves to the terminal panel), "new terminal", "toggle the sidebar".
+- [ ] "search the project for TODO", "open source control", "start debugging", "toggle breakpoint", "step over".
+- [ ] "comment this line", "format the document", "move this line up", "select all occurrences", "fold all".
+- [ ] Said in Chrome, "go to definition" says it is for VS Code and presses nothing.
+
+## Terminal and git
+
+- [ ] In Windows Terminal inside a git folder: "git status", "git pull", "show the git log".
+- [ ] "commit with message fix login and signup": the whole message, "and" included, is in the commit.
+- [ ] "create a branch called feature login", "switch to branch main", "list branches".
+- [ ] "npm install", "npm run dev", then "stop the server": Ctrl+C stops it. "run that again" starts it again.
+- [ ] "run python app dot py" types `python app.py`. "clear the terminal" clears it.
+- [ ] With VS Code focused on the editor, "git status" first moves to the VS Code terminal, then runs.
+
+## Timers and sums
+
+- [ ] "set a timer for 1 minute": after a minute it says "Time's up" and beeps.
+- [ ] "remind me in 2 minutes to stretch", "how much time is left on the timer", "cancel the timer".
+- [ ] "what's 15 percent of 80" says 12. "what is 1250 divided by 4" says 312.5.

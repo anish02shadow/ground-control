@@ -1,0 +1,17 @@
+{
+  "name": "ground-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Control Windows with your voice. No AI.",
+  "license": "MIT",
+  "repository": "github:anish02shadow/ground-control",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node app/server.js",
+    "test": "node app/test.js && node app/test-screen.js"
+  },
+  "dependencies": {
+    "screenshot-desktop": "1.15.8",
+    "systeminformation": "5.33.34"
+  }
+}
