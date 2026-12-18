@@ -1,6 +1,10 @@
 # Ground Control
 
-Control Windows with your voice. No AI, no account, no subscription.
+[![Tests](https://github.com/anish02shadow/ground-control/actions/workflows/test.yml/badge.svg)](https://github.com/anish02shadow/ground-control/actions/workflows/test.yml)
+[![Latest release](https://img.shields.io/github/v/release/anish02shadow/ground-control)](https://github.com/anish02shadow/ground-control/releases/latest)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+Control Windows with your voice with your voice. No AI, no account, no subscription.
 
 Say "show numbers" and every button, link and field on screen gets an orange number. Say the number and it's clicked.
 Say "open Notepad", "scroll down a bit", "type hello world" or "volume 30" and it happens. Ground Control matches what
@@ -10,37 +14,75 @@ you say against plain rules on your own computer. It doesn't send your screen or
 
 ## Download
 
-**[Download for Windows](https://github.com/anish02shadow/ground-control/releases/latest/download/GroundControl-Windows.zip)** (Windows 10 or 11, 64-bit)
+**[Download for Windows](https://github.com/anish02shadow/ground-control/releases/latest/download/GroundControl-Windows.zip)** (Windows 10 or 11, 64-bit, free)
 
-1. Unzip it: right-click the zip and choose **Extract all**.
-2. Open the GroundControl folder and double-click **GroundControl.exe**. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
-3. Press **Start listening** and allow the microphone. Click on the app you want to control, and talk to it.
+1. Right-click the zip and choose **Extract all**. It won't run from inside the zip.
+2. Open the **GroundControl** folder and double-click **GroundControl.exe**.
+3. If Windows says it protected your PC, choose **More info**, then **Run anyway**. Ground Control isn't signed with a
+   paid certificate yet, so Windows doesn't know it. You only do this once.
+4. Press **Start listening** and allow the microphone. Click on the app you want to control, and talk to it.
 
 The first start takes about a minute while it builds its screen helper. After that it opens in seconds.
-Nothing is installed: to remove it, delete the folder.
+Nothing is installed: to remove it, delete the folder. What's new in each version is on the
+[releases page](https://github.com/anish02shadow/ground-control/releases).
 
 ## Things to say
 
 | Say | What happens |
 | --- | --- |
-| show numbers | a number appears on everything you can click |
-| seven | clicks number 7 |
-| click Save | clicks the button called Save |
-| scroll down a bit | scrolls the page |
-| open Notepad | opens an app by name |
-| switch to Chrome | brings a window to the front |
-| type hello world | types into the box that has focus |
-| press control s | presses keys |
-| volume 30, mute | sound |
-| stop listening | pauses until you say "start listening" |
+| show numbers, then a number | clicks anything on screen by its number |
+| click Save, click the gear, click three dots | clicks a button by its name or its icon |
+| click Delete on the row with invoice.pdf | picks the right one when there are many |
+| scroll down a bit, go to the top | scrolls |
+| type hello world, new line, scratch that | types, and fixes what you typed |
+| press control s, press Windows and R | presses any keys |
+| open Notepad, switch to Chrome, close tab | apps, windows and tabs |
+| play, pause, skip ahead 30 seconds, full screen | videos on YouTube, Netflix and more |
+| volume 30, mute, turn on night light | laptop settings |
+| open Notepad and type hello | several steps in one go |
+| cancel that, stop | drops the last command, or all of them |
+| stop listening, start listening | pauses and carries on |
 
-The window lists them all under **All you can say**, and you can type a command in the box at the bottom to try it.
+There are hundreds more, for VS Code, the terminal and git, timers, sums and more. The window lists them all under
+**All you can say** (the same list is in [app/phrases.js](app/phrases.js)), and you can type a command in the box at
+the bottom to try it without speaking.
 
 ## What it needs
 
 - Google Chrome or Microsoft Edge (Edge comes with Windows). The window runs in it.
 - A microphone.
-- An internet connection: the browser's own speech service turns speech into words. Ground Control itself sends nothing anywhere.
+- An internet connection: the browser's own speech service turns speech into words.
+
+## Private and safe
+
+- **No AI model.** Plain rules on your own computer turn your words into commands.
+- **Nothing sent by Ground Control.** Your speech is turned into text by the speech service built into Chrome or Edge,
+  under that browser's terms. Ground Control's window only talks to your own computer, on `127.0.0.1`.
+- **A log you can read.** What it heard is kept in `program\app\log.txt`, on your computer only. Delete it any time.
+- **Passwords stay private.** It never types or shows what you type in a password field.
+- **It asks first.** Shutting down, restarting, emptying the Recycle Bin, deleting for good and risky terminal commands
+  wait for a spoken "yes". Anything else cancels them.
+- **Only its own window can send commands.** Other websites and programs can't.
+
+## If something isn't working
+
+- **Windows protected your PC:** choose **More info**, then **Run anyway**.
+- **It doesn't hear you:** check the microphone is allowed for Chrome or Edge, and that the pill at the top says
+  Listening. Say "start listening" if it's Paused.
+- **It can't click inside a window:** Windows doesn't let normal programs control windows that run as administrator.
+  In apps that don't name their buttons, say "show numbers" or "show grid".
+- **It uses Chrome but you want Edge:** start it with `GroundControl.exe edge`.
+- **The taskbar shows a globe instead of the logo:** close Ground Control, delete `program\app\chrome-profile`
+  (or `edge-profile`), and start it again.
+
+Still stuck? [Open an issue](https://github.com/anish02shadow/ground-control/issues/new/choose) with what you said,
+which app was in front and what the caption at the bottom of the screen said.
+
+## Known limits
+
+- Windows only, and English (India, US or UK) only for now.
+- It needs an internet connection for the browser's speech service.
+- Speech recognition sometimes mishears names. The **Done** list shows what it heard and offers the closest fix.
 
 ## How it works
 
@@ -66,8 +108,8 @@ npm start
 ## Releases
 
 Push a tag like `v0.1.0` and the **Build Windows download** workflow builds `GroundControl-Windows.zip` on Windows and
-publishes a release with it. The download link above always points at the newest release. Run the workflow by hand
-for a draft release instead.
+publishes a release with it. Its notes come from `docs/release-notes/<tag>.md` when that file exists. The download link
+above always points at the newest release. Run the workflow by hand for a draft release instead.
 
 ## Help make it better
 
