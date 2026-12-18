@@ -13,7 +13,7 @@ you say against plain rules on your own computer. It doesn't send your screen or
 **[Download for Windows](https://github.com/anish02shadow/ground-control/releases/latest/download/GroundControl-Windows.zip)** (Windows 10 or 11, 64-bit)
 
 1. Unzip it: right-click the zip and choose **Extract all**.
-2. Double-click **Start Ground Control**. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
+2. Open the GroundControl folder and double-click **GroundControl.exe**. If Windows says it protected your PC, choose **More info**, then **Run anyway**.
 3. Press **Start listening** and allow the microphone. Click on the app you want to control, and talk to it.
 
 The first start takes about a minute while it builds its screen helper. After that it opens in seconds.

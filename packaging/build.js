@@ -1,11 +1,11 @@
 // Builds the Ground Control download: a folder with the app, its two npm packages and its own Node.js,
-// so people only unzip it and double-click "Start Ground Control". The "Build Windows download" workflow
+// so people only unzip it and double-click "GroundControl.exe". The "Build Windows download" workflow
 // runs it on a Windows machine; it also runs anywhere for a dry look at the layout.
 //
 //   node packaging/build.js <out folder> [--no-install] [--exe]
 //
 // Layout of the folder:
-//   Start Ground Control.exe   README.txt   LICENSE   THIRD_PARTY_NOTICES.md   LICENSES/
+//   GroundControl.exe   README.txt   LICENSE   THIRD_PARTY_NOTICES.md   LICENSES/
 //   node/       node.exe and Node.js's own LICENSE
 //   program/    app/, lib/, package.json and node_modules/
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -31,12 +31,12 @@ fs.mkdirSync(path.join(OUT, 'node'), { recursive: true });
 if (process.platform === 'win32') fs.copyFileSync(process.execPath, path.join(OUT, 'node', 'node.exe'));
 if (process.env.NODE_LICENSE) fs.copyFileSync(process.env.NODE_LICENSE, path.join(OUT, 'node', 'LICENSE.txt'));
 
-// What people double-click: "Start Ground Control.exe", built from launcher.cs with the C# compiler that comes with
-// Windows (Mono's mcs elsewhere). Without a compiler it falls back to "Start Ground Control.cmd", which does the same.
+// What people double-click: "GroundControl.exe", built from launcher.cs with the C# compiler that comes with
+// Windows (Mono's mcs elsewhere). Without a compiler it falls back to "GroundControl.cmd", which does the same.
 // --exe makes a missing compiler an error, so the release always has the .exe.
 function launcher() {
   const win = process.env.WINDIR || 'C:\\Windows', csc = path.join(win, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
-  const out = path.join(OUT, 'Start Ground Control.exe'), icon = path.join(ROOT, 'app', 'ui', 'icon.ico'), src = path.join(__dirname, 'launcher.cs');
+  const out = path.join(OUT, 'GroundControl.exe'), icon = path.join(ROOT, 'app', 'ui', 'icon.ico'), src = path.join(__dirname, 'launcher.cs');
   const opts = ['/nologo', '/optimize', '/target:exe', `/win32icon:${icon}`, `/out:${out}`, src];
   for (const [exe, args] of [[csc, opts], ['mcs', opts.filter((o) => o !== '/nologo')]]) {
     if (exe === csc && (process.platform !== 'win32' || !fs.existsSync(csc))) continue;
@@ -44,9 +44,9 @@ function launcher() {
   }
   return false;
 }
-if (launcher()) console.log('Built "Start Ground Control.exe".');
-else if (args.includes('--exe')) throw new Error('No C# compiler found to build "Start Ground Control.exe".');
-else copy(path.join(__dirname, 'Start Ground Control.cmd'), path.join(OUT, 'Start Ground Control.cmd'));
+if (launcher()) console.log('Built "GroundControl.exe".');
+else if (args.includes('--exe')) throw new Error('No C# compiler found to build "GroundControl.exe".');
+else copy(path.join(__dirname, 'GroundControl.cmd'), path.join(OUT, 'GroundControl.cmd'));
 copy(path.join(__dirname, 'README.txt'), path.join(OUT, 'README.txt'));
 copy(path.join(ROOT, 'LICENSE'), path.join(OUT, 'LICENSE.txt'));
 copy(path.join(ROOT, 'THIRD_PARTY_NOTICES.md'), path.join(OUT, 'THIRD_PARTY_NOTICES.md'));

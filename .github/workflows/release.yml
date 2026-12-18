@@ -89,7 +89,7 @@ jobs:
             gh release upload "$TAG" GroundControl-Windows.zip --clobber
           else
             gh release create "$TAG" GroundControl-Windows.zip $DRAFT --target "$GITHUB_SHA" --title "Ground Control $TAG" \
-              --notes "Control Windows with your voice, no AI. Download GroundControl-Windows.zip, unzip it and double-click Start Ground Control. README.txt inside has the rest."
+              --notes "Control Windows with your voice, no AI. Download GroundControl-Windows.zip, unzip it and double-click GroundControl.exe. README.txt inside has the rest."
           fi
 
       - uses: actions/upload-artifact@v4

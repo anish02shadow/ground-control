@@ -1,5 +1,5 @@
 // Ground Control's window: serves the page on 127.0.0.1 and opens it as a small Chrome or Edge app window.
-//   npm start          (the download's "Start Ground Control" runs the same file)
+//   npm start          (the download's GroundControl.exe runs the same file)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawn } = require('child_process');
 const actions = require('./actions');

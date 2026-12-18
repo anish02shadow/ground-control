@@ -1,4 +1,4 @@
-// "Start Ground Control.exe": what people double-click in the download. It does what "Start Ground Control.cmd"
+// "GroundControl.exe": what people double-click in the download. It does what "GroundControl.cmd"
 // did: runs the bundled Node.js with program\app\server.js in this console window, so closing the window stops it.
 // packaging/build.js compiles it with the C# compiler that comes with Windows (or Mono's mcs elsewhere).
 using System;
