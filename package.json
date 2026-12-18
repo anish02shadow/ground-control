@@ -10,7 +10,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node app/server.js",
-    "test": "node app/test.js && node app/test-screen.js && node packaging/icons.js --check",
+    "test": "node app/test.js && node app/test-listen.js && node app/test-screen.js && node packaging/icons.js --check",
     "icons": "node packaging/icons.js"
   },
   "dependencies": {

@@ -3,7 +3,7 @@ Ground Control: voice control for Windows
 
 Start it
   1. Unzip this folder if you haven't: right-click the zip and choose Extract all.
-  2. Double-click "Start Ground Control".
+  2. Double-click "GroundControl.exe".
      If Windows says it protected your PC, choose More info, then Run anyway.
   3. A small window opens. Press Start listening and allow the microphone.
      Then click on the app you want to control, and talk to it.

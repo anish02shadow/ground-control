@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id), token = document.querySelector('meta[name=token]').content;
-const A = window.annyang && (window.annyang.default || window.annyang);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const H = { 'x-voice-token': token };
 let on = false, paused = false;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -232,35 +232,33 @@ function heard(all) {
 
 // ---- Listening ------------------------------------------------------------------------------------------
 const label = (main) => { $('goLabel').textContent = main; $('title').textContent = 'Start listening'; };
-if (!A || !A.isSpeechRecognitionSupported()) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
-else {
-  const blocked = () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error');
-  A.addCallback('errorPermissionDenied', blocked); A.addCallback('errorPermissionBlocked', blocked);
-  A.addCallback('errorNetwork', () => state('Speech recognition needs the internet. Trying again…', 'error'));
-  A.addCallback('soundstart', () => { if (!paused) state('Say “stop listening” to pause', 'hearing'); });
-  A.addCallback('start', () => { step('mic'); if (!paused) state('Say “stop listening” to pause', 'listening'); });
-}
+const blocked = () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error');
+// listen.js keeps recognition running and restarts it when it gets stuck on a word, so new words always come through.
+const ear = SR && GroundListen.create({
+  Recognition: SR,
+  onStart: () => { step('mic'); if (!paused) state('Say “stop listening” to pause', 'listening'); },
+  onSound: () => { if (!paused) state('Say “stop listening” to pause', 'hearing'); },
+  onInterim: (text) => { if (paused) return; live(text); if (document.body.dataset.mic !== 'hearing') state('Say “stop listening” to pause', 'hearing'); }, // words show while you are still saying them
+  onFinal: (all) => { live(all[0], true); heard(all); },
+  onReset: () => live(''), // the half-heard words were dropped, so they don't stay on screen
+  onError: (kind) => {
+    if (kind === 'blocked') blocked();
+    else if (kind === 'network') state('Speech recognition needs the internet. Trying again…', 'error');
+    else if (kind === 'mic') state('No microphone found. Plug one in or pick it in Windows sound settings. Trying again…', 'error');
+  },
+});
+if (!ear) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
 function stop(msg, mic) {
-  on = false; A.abort(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
+  on = false; ear.stop(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
   label('Start listening'); $('go').setAttribute('aria-pressed', 'false');
   state(msg || 'Then click the window you want to control', mic || 'off'); talkingTo(null);
 }
 function go() {
-  quiet(); on = true; paused = false; document.body.classList.add('on'); A.setLanguage($('lang').value);
-  const mic = A.getSpeechRecognizer(); mic.interimResults = true; // words show while you are still saying them
-  let seen = 0; const begin = mic.onstart; mic.onstart = () => { seen = 0; begin && begin(); };
-  mic.onresult = (e) => {
-    let interim = '';
-    for (let i = Math.max(seen, e.resultIndex); i < e.results.length; i++) {
-      if (e.results[i].isFinal) { seen = i + 1; live(e.results[i][0].transcript, true); heard(Array.from(e.results[i], (x) => x.transcript)); }
-      else interim += e.results[i][0].transcript;
-    }
-    if (interim.trim() && !paused) { live(interim); if (document.body.dataset.mic !== 'hearing') state('Say “stop listening” to pause', 'hearing'); }
-  };
-  A.start({ autoRestart: true, continuous: true }); // the microphone stays open between phrases
+  quiet(); on = true; paused = false; document.body.classList.add('on');
+  ear.start($('lang').value); // the microphone stays open between phrases
   label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state('Say “stop listening” to pause', 'listening'); live('');
   levels(); watchFront(); talkingTo(null);
 }
 $('go').onclick = () => (on ? stop() : go());
-$('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) { A.abort(); setTimeout(go, 300); } };
+$('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) go(); };
 $('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };

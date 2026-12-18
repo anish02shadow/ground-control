@@ -1,11 +1,11 @@
 // Ground Control's window: serves the page on 127.0.0.1 and opens it as a small Chrome or Edge app window.
-//   npm start          (the download's "Start Ground Control" runs the same file)
+//   npm start          (the download's GroundControl.exe runs the same file)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { spawn } = require('child_process');
 const actions = require('./actions');
 const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
-const FILES = { '/annyang.js': 'vendor/annyang.iife.min.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
+const FILES = { '/listen.js': 'listen.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
   '/ui/fonts/inter-latin-wght-normal.woff2': 'ui/fonts/inter-latin-wght-normal.woff2',
   // The logo, which Chrome and Edge show on the app window and its taskbar button (made by packaging/icons.js).
   '/favicon.ico': 'ui/icon.ico' };

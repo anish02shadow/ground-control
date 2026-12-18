@@ -29,6 +29,7 @@ npm start        # Windows only: opens the window
 | `app/actions.js` | Run the commands, one after another |
 | `app/helper.cs` | The Windows helper: reads the screen, clicks, types, draws the numbers and the caption |
 | `app/page.html`, `app/page.js`, `app/ui/` | The window |
+| `app/listen.js` | Keeps speech recognition running in the window, and restarts it when it gets stuck on a word |
 | `app/phrases.js` | The examples under "All you can say" |
 | `lib/commands/` | System commands: volume, brightness, Wi-Fi, apps and more |
 | `packaging/` | The Windows download and the icon |

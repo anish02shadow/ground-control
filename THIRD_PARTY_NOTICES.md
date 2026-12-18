@@ -7,7 +7,6 @@ In the download, `app/`, `lib/` and `node_modules/` are inside `program/`.
 | What | Where | Licence |
 | --- | --- | --- |
 | Node.js (runs the app) | `node/` in the download | MIT and others, full text in `node/LICENSE.txt` in the download and at https://github.com/nodejs/node/blob/main/LICENSE |
-| annyang (speech commands in the browser) | `app/vendor/annyang*` | MIT, Copyright (c) Tal Ater |
 | Fuse.js 7.5.0 (matches names that were heard a little wrong) | `app/vendor/fuse.min.cjs` | Apache-2.0, Copyright (c) Kiro Risk. Full text in `LICENSES/Apache-2.0.txt` |
 | FlaUI 5.0.0 (reads what is on screen through Windows accessibility) | `app/vendor/FlaUI.*.dll`, `app/vendor/Interop.UIAutomationClient.dll` | MIT, Copyright (c) 2016-2024 the FlaUI authors |
 | systeminformation 5.33.34 (battery, Wi-Fi and system details) | `node_modules/systeminformation` | MIT, Copyright (c) 2014-2026 Sebastian Hildebrandt |
