@@ -15,6 +15,6 @@
   },
   "dependencies": {
     "screenshot-desktop": "1.15.8",
-    "systeminformation": "5.33.34"
+    "systeminformation": "6.0.2"
   }
 }
