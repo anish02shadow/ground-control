@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Read only: the tests need nothing else.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

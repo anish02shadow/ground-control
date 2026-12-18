@@ -1,0 +1,15 @@
+name: Something to say, or an idea
+description: A phrase Ground Control should understand, an app it should handle, or another idea.
+labels: [idea]
+body:
+  - type: textarea
+    id: say
+    attributes:
+      label: What would you like to say, and what should happen?
+      placeholder: 'Say "next slide" in PowerPoint and it moves to the next slide.'
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help? (optional)

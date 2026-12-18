@@ -1,4 +1,4 @@
-// node poc\voice\test.js : checks the phrases and the matching rules. Touches nothing on screen.
+// npm test (or node app/test.js): checks the phrases and the matching rules. Touches nothing on screen.
 require('./helper').ask = async () => []; // no screen in this test
 const P = require('./parse'), R = require('./resolve'), A = require('./actions');
 let bad = 0, n = 0; const eq = (got, want, what) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', what, '\n   want', JSON.stringify(want), '\n   got ', JSON.stringify(got)); } };

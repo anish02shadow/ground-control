@@ -1,0 +1,44 @@
+name: Something doesn't work
+description: Ground Control did the wrong thing, did nothing, or wouldn't start.
+labels: [bug]
+body:
+  - type: textarea
+    id: said
+    attributes:
+      label: What did you say or do?
+      placeholder: 'I said "click Save" in Notepad.'
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include what the caption at the bottom of the screen said, if anything.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: Which app was in front?
+      placeholder: Notepad, Chrome on youtube.com, File Explorer
+  - type: input
+    id: version
+    attributes:
+      label: Ground Control version
+      description: The download has it in program/BUILD.txt. Say "from source" and the commit if you run it with npm start.
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options: [Windows 11, Windows 10]
+  - type: dropdown
+    id: browser
+    attributes:
+      label: Which browser is the window in?
+      options: [Chrome, Edge]
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from app/log.txt (optional)
+      description: Each command gets one line. Remove anything private before you paste.
+      render: text
