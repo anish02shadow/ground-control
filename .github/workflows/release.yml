@@ -98,7 +98,7 @@ jobs:
             gh release create "$TAG" GroundControl-Windows.zip $DRAFT --target "$GITHUB_SHA" --title "Ground Control $TAG" --notes-file "$NOTES"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: GroundControl-Windows
           path: GroundControl-Windows.zip
