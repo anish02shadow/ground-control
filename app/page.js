@@ -1,26 +1,13 @@
 const $ = (id) => document.getElementById(id), token = document.querySelector('meta[name=token]').content;
 const A = window.annyang && (window.annyang.default || window.annyang);
+const H = { 'x-voice-token': token };
 let on = false, paused = false;
-// mic: off | listening | hearing | paused | error. The page's look follows it.
-const state = (t, mic) => { $('state').textContent = t; if (mic) document.body.dataset.mic = mic; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const svg = (d, w = 2.2) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; return s; };
+const ICON = { ok: 'M5 12.5l4.5 4.5L19 7.5', bad: 'M12 6v7.5M12 18h.01', ask: 'M9.2 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4M12 18h.01', no: 'M7 12h10', x: 'M6 6l12 12M18 6L6 18' };
 
-// "What you can say": each example fills the box, so nothing runs until you press Try.
-$('say').append(...VoicePhrases.flatMap(([head, list]) => {
-  const ul = el('ul', 'phrases');
-  ul.append(...list.map((s) => { const li = el('li'), b = el('button', '', s); b.type = 'button'; b.onclick = () => { $('t').value = s.replace(/\s*\(.*\)$/, '').split(' / ')[0]; $('t').focus(); }; li.append(b); return li; }));
-  return [el('h3', '', head), ul];
-}));
-$('lang').value = localStorage.lang || 'en-IN';
-// Light or dark: follows Windows until you press the button, then remembers your pick.
-const theme = () => { const dark = document.documentElement.dataset.theme === 'dark'; $('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme'); };
-$('theme').onclick = () => { localStorage.theme = document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; theme(); };
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => { if (!localStorage.theme) { document.documentElement.dataset.theme = e.matches ? 'dark' : 'light'; theme(); } });
-theme();
-
-// A phrase drawn as a flight strip: each word in a box that names its job ("click" action, "Send" name),
-// worked out with the same phrase rules the laptop uses. Words that do no job stay plain.
-const LABEL = { action: 'action', name: 'name', kind: 'kind', which: 'which one', where: 'where', text: 'text', way: 'direction', amount: 'amount', number: 'number', key: 'key' };
+// ---- Words: which ones are the action ---------------------------------------------------------------
+// The same phrase rules the laptop uses work out which word is the action ("click"), so the window can mark it.
 const ORDW = { 1: ['first', '1st'], 2: ['second', '2nd'], 3: ['third', '3rd'], 4: ['fourth', '4th'], 5: ['fifth', '5th'], 6: ['sixth', '6th'], '-1': ['last'], '-2': ['second last', 'second to last'] };
 const RELW = ['on the row with', 'to the left of', 'to the right of', 'left of', 'right of', 'next to', 'beside', 'below', 'under', 'underneath', 'above', 'near', 'inside', 'in', 'on', 'of'];
 const FILL = /^(the|a|an|to|for|and|then|it|my|me|please|at|of|in|on|with)$/i;
@@ -70,39 +57,171 @@ function parts(phrase) {
   gap(s.slice(at));
   return out;
 }
-function words(p, text) {
-  p.replaceChildren(...parts(text).map(({ t, role }) => {
-    if (!role) return el('span', 'q', t);
-    const f = el('span', 'f'); f.dataset.role = role; f.append(el('b', '', t), el('i', '', LABEL[role])); return f;
-  }));
-  p.setAttribute('aria-label', text);
+// A phrase with its action words wrapped in tag (u in the list, b on the chips).
+function marked(node, text, tag) {
+  const bits = parts(text); node.replaceChildren(); let seen = false;
+  bits.forEach(({ t, role }, i) => { // the first action, and any after "and" or "then" ("open Notepad and type hello")
+    const lead = role === 'action' && (!seen || /^(and|then)$/i.test((bits[i - 1] || {}).t || '')); if (role === 'action') seen = true;
+    if (i) node.append(' '); node.append(lead ? el(tag, '', t) : t);
+  });
 }
 
-const rows = new Map(), early = new Map(); // command number -> its line on the page
-function row(text) {
-  $('empty')?.remove();
-  const d = el('article', 'item wait'), b = el('p', 'said'), s = el('p', 'result'), msg = el('span'), ms = el('span', 'ms');
-  words(b, text); s.append(msg, ms); d.append(b, s); $('log').prepend(d);
-  return (r) => {
-    if (r.text && r.text !== b.getAttribute('aria-label')) words(b, r.text);
-    d.className = 'item ' + (r.wait ? 'wait' : r.dropped ? 'no' : r.ok ? 'ok' : r.matched ? 'bad' : 'no');
-    msg.textContent = r.message; ms.textContent = r.ms ? `${r.ms} ms` : '';
-  };
+// ---- Settings: language and light or dark ------------------------------------------------------------
+const root = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)');
+$('theme').value = localStorage.theme || '';
+$('theme').onchange = () => { const v = $('theme').value; if (v) localStorage.theme = v; else localStorage.removeItem('theme'); root.dataset.theme = v || (dark.matches ? 'dark' : 'light'); };
+dark.addEventListener('change', (e) => { if (!localStorage.theme) root.dataset.theme = e.matches ? 'dark' : 'light'; });
+$('lang').value = localStorage.lang || 'en-IN';
+const langName = () => { $('langBtn').textContent = $('lang').selectedOptions[0].textContent; };
+langName();
+const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
+$('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
+$('langBtn').onclick = (e) => { e.stopPropagation(); menu(true); $('lang').focus(); };
+$('settings').onclick = (e) => e.stopPropagation();
+document.addEventListener('click', () => menu(false));
+
+// ---- All you can say -----------------------------------------------------------------------------
+// Each example fills the box, so nothing runs until you press Enter.
+const fill = (s) => { $('t').value = s; $('t').focus(); };
+$('say').append(...VoicePhrases.flatMap(([head, list]) => {
+  const ul = el('ul', 'phrases');
+  ul.append(...list.map((s) => { const li = el('li'), b = el('button', '', s); b.type = 'button'; b.onclick = () => { sheet(false); fill(s.replace(/\s*\(.*\)$/, '').split(' / ')[0]); }; li.append(b); return li; }));
+  return [el('h3', '', head), ul];
+}));
+const sheet = (open) => { $('sheet').hidden = !open; if (open) $('sheetClose').focus(); };
+$('all').onclick = () => sheet(true);
+$('sheetClose').onclick = () => sheet(false);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!$('sheet').hidden) sheet(false); menu(false); } });
+
+// ---- First run -----------------------------------------------------------------------------------------
+const TRY = ['click Subscribe', 'scroll down a bit', 'open Notepad and type hello', 'search for lofi on YouTube', 'volume 30', 'show numbers'];
+$('chips').append(...TRY.map((s) => { const b = el('button'); b.type = 'button'; b.append('“'); const m = el('span'); marked(m, s, 'b'); b.append(...m.childNodes, '”'); b.onclick = () => fill(s); return b; }));
+let steps = {}; try { steps = JSON.parse(localStorage.steps || '{}'); } catch {}
+function step(name) {
+  if (name) { if (steps[name]) return; steps[name] = true; localStorage.steps = JSON.stringify(steps); }
+  const li = [...document.querySelectorAll('.first li')]; let n = 0;
+  for (const l of li) { const d = !!steps[l.dataset.step]; l.classList.toggle('done', d); n += d; }
+  $('firstCount').textContent = `${n} of ${li.length} done`; $('first').hidden = n === li.length;
+}
+step();
+navigator.permissions?.query({ name: 'microphone' }).then((p) => { const c = () => p.state === 'granted' && step('mic'); c(); p.onchange = c; }).catch(() => {});
+
+// ---- Status: the pill, the card and the line under it ---------------------------------------------
+// mic: off | listening | hearing | paused | error. The page's look follows it.
+const PILL = { off: 'Off', listening: 'Listening', hearing: 'Listening', paused: 'Paused', error: 'Not listening' };
+function state(t, mic) {
+  $('state').textContent = t;
+  if (mic) { document.body.dataset.mic = mic; $('pillText').textContent = PILL[mic] || mic; }
+  $('kicker').textContent = !on ? '' : document.body.dataset.mic === 'hearing' ? 'Hearing you' : document.body.dataset.mic === 'paused' ? 'Paused' : 'Listening';
+}
+// What it is hearing right now. Words that have settled are dark; the ones speech recognition may still change are grey.
+let lastHeard = [], idleT = 0;
+function live(text, final) {
+  clearTimeout(idleT); const h = $('heard');
+  if (!text) { if (on && document.body.dataset.mic === 'hearing') state('Say “stop listening” to pause', 'listening'); h.classList.add('idle'); $('said').textContent = paused ? 'Say “start listening” to carry on' : 'Speak to the window in front'; $('tail').textContent = ''; lastHeard = []; return; }
+  h.classList.remove('idle');
+  const w = text.trim().split(/\s+/); let k = 0; while (k < w.length && k < lastHeard.length && w[k].toLowerCase() === lastHeard[k].toLowerCase()) k++;
+  if (final) k = w.length; lastHeard = w;
+  $('said').textContent = w.slice(0, k).join(' '); $('tail').textContent = (k && k < w.length ? ' ' : '') + w.slice(k).join(' ');
+  if (final) idleT = setTimeout(() => live(''), 2600);
+}
+
+// ---- The microphone's level, drawn as little bars --------------------------------------------------
+const BARS = 22; $('meter').append(...Array.from({ length: BARS }, (_, i) => { const b = el('i'); b.style.animationDelay = `${(i * 137) % 900}ms`; return b; }));
+let meter = null;
+async function levels() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
+    const data = new Uint8Array(an.fftSize), hist = new Array(BARS).fill(0), bars = [...$('meter').children]; let t = 0;
+    const tick = (now) => {
+      if (!meter) return; meter.raf = requestAnimationFrame(tick); if (now - t < 60) return; t = now;
+      an.getByteTimeDomainData(data); let sum = 0; for (const v of data) sum += ((v - 128) / 128) ** 2;
+      const level = Math.min(1, Math.sqrt(sum / data.length) * 6); hist.shift(); hist.push(level);
+      bars.forEach((b, i) => { b.style.height = `${4 + Math.round(hist[i] * 18)}px`; });
+    };
+    meter = { stream, ctx }; $('meter').classList.remove('guess'); meter.raf = requestAnimationFrame(tick);
+  } catch { $('meter').classList.add('guess'); } // no level to read: the bars just move while it hears you
+}
+function quiet() { if (!meter) return; cancelAnimationFrame(meter.raf); meter.stream.getTracks().forEach((t) => t.stop()); meter.ctx.close(); meter = null; for (const b of $('meter').children) b.style.height = ''; }
+
+// ---- Which window it is talking to ----------------------------------------------------------------------
+const TINT = ['#2f6fde', '#1e9e5a', '#7a4fd6', '#d9480f', '#0f8b8d', '#c2255c', '#3b5bdb', '#5c940d'];
+const tint = (s) => TINT[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINT.length];
+let frontT = 0, known = null;
+function talkingTo(w) {
+  const t = $('tgt'), icon = $('tgtIcon'), text = $('tgtText'), hint = $('tgtHint');
+  if (w && w.app) { known = w; step(on ? 'window' : ''); }
+  const k = known;
+  t.classList.toggle('has', !!k);
+  icon.textContent = k ? k.app.trim().charAt(0).toUpperCase() : '?'; icon.style.background = k ? tint(k.app) : '';
+  text.replaceChildren(); hint.textContent = '';
+  if (!k) { text.textContent = 'No window picked yet'; hint.textContent = on ? 'Click any app to pick it' : 'Click any app after you start'; return; }
+  text.append(on ? 'Talking to ' : 'Last window ', el('b', '', k.page ? `${k.app} · ${k.page}` : k.app)); hint.textContent = on ? 'Click another window to switch' : '';
+}
+async function watchFront() {
+  clearTimeout(frontT); if (!on) return;
+  if (!document.hidden) { try { const w = await (await fetch('/front', { headers: H })).json(); if (w) talkingTo(w); } catch {} }
+  frontT = setTimeout(watchFront, 1500);
+}
+talkingTo(null);
+
+// ---- Now: running and waiting. Done: newest first ---------------------------------------------------
+function lists() {
+  const hasNow = $('now').children.length > 0, hasDone = $('log').children.length > 0;
+  $('nowSec').hidden = !hasNow; $('doneSec').hidden = !hasDone; $('welcome').hidden = hasNow || hasDone;
+}
+function lineUp({ running, waiting }) {
+  const items = [];
+  if (running) { const li = el('li'); li.append(el('span', 'sp'), el('span', '', `${running.text[0].toUpperCase()}${running.text.slice(1)}…`)); items.push(li); }
+  waiting.forEach((j, i) => {
+    const li = el('li'), x = el('button', 'x'); x.type = 'button'; x.setAttribute('aria-label', `Drop “${j.text}”`); x.append(svg(ICON.x, 2));
+    x.onclick = () => fetch('/drop', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ n: j.n }) }).catch(() => {});
+    li.append(el('span', 'n', String(i + 1)), el('span', '', j.text), x); items.push(li);
+  });
+  $('now').replaceChildren(...items); lists();
+}
+let lastAsk = 0;
+const secs = (ms) => (ms >= 50 ? `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s` : 'now');
+function done(r) {
+  const kind = r.dropped || !r.matched ? 'no' : r.asked && r.suggest ? 'ask' : r.ok ? 'ok' : 'bad';
+  const li = el('li', kind), mk = el('span', 'mk'), tx = el('div', 'tx'), cmd = el('p', 'cmd'), rs = el('p', 'rs');
+  mk.append(svg(ICON[kind], kind === 'bad' ? 2.6 : 2.4));
+  if (r.matched) marked(cmd, r.text, 'u'); else cmd.textContent = r.text;
+  rs.textContent = r.matched ? r.message : 'Not a command, so nothing happened';
+  tx.append(cmd, rs);
+  // A miss gets one-tap fixes: the name it most likely meant, said again in full, and numbers on everything.
+  const fixes = [], s = r.suggest;
+  if (s && s.from && s.to && (kind === 'bad' || kind === 'ask')) {
+    const fixed = r.text.replace(new RegExp(s.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), s.to), verb = parts(fixed).find((p) => p.role === 'action');
+    if (fixed !== r.text) fixes.push([`${verb ? verb.t.replace(/^./, (c) => c.toUpperCase()) : 'Use'} “${s.to}”`, fixed, true]);
+  }
+  if (kind === 'bad' && /^Can't see /.test(r.message)) fixes.push(['Show numbers', 'show numbers']);
+  if (kind === 'no' && !r.matched) fixes.push(['See all you can say', null]);
+  // While its number is still on screen, the laptop is waiting for a "yes", so the fix answers that; later it says the command again.
+  const at = Date.now(); if (kind === 'ask') lastAsk = at;
+  const tap = (say, main) => (!say ? sheet(true) : send(main && kind === 'ask' && lastAsk === at && Date.now() - at < 45000 ? 'yes' : say));
+  if (fixes.length) { const f = el('div', 'fixes'); f.append(...fixes.map(([label, say, main]) => { const b = el('button', main ? 'p' : '', label); b.type = 'button'; b.onclick = () => tap(say, main); return b; })); tx.append(f); }
+  if (kind !== 'ask' && r.matched && !r.dropped) lastAsk = 0;
+  li.append(mk, tx, el('span', 'tm', kind === 'no' ? '' : secs(r.ms || 0)));
+  $('log').prepend(li); while ($('log').children.length > 80) $('log').lastChild.remove(); lists();
+  if (r.ok && /(^|\+)pick$/.test(r.id || '')) step('numbers');
 }
 function finished(r) {
-  const fill = rows.get(r.n); if (!fill) { early.set(r.n, r); return; } rows.delete(r.n); fill(r);
-  if (r.id === 'pause') { paused = true; state('Paused. Say “start listening” to carry on.', 'paused'); } else if (r.id === 'resume') { paused = false; state('Listening. Speak to the window in front.', 'listening'); }
+  if (r.type === 'queue') return lineUp(r);
+  done(r);
+  if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state('Say “stop listening” to pause', 'listening'); }
 }
-(async function results() { // results arrive here whenever a command finishes
-  for (;;) { try { const rd = (await fetch('/results', { headers: { 'x-voice-token': token } })).body.pipeThrough(new TextDecoderStream()).getReader(); let buf = ''; for (;;) { const { value, done } = await rd.read(); if (done) break; buf += value; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) if (l.trim()) finished(JSON.parse(l)); } } catch {} await new Promise((r) => setTimeout(r, 1000)); }
+(async function results() { // results and the line-up arrive here whenever they change
+  for (;;) { try { const rd = (await fetch('/results', { headers: H })).body.pipeThrough(new TextDecoderStream()).getReader(); let buf = ''; for (;;) { const { value, done: end } = await rd.read(); if (end) break; buf += value; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) if (l.trim()) finished(JSON.parse(l)); } } catch {} await new Promise((r) => setTimeout(r, 1000)); }
 })();
 // said: what it heard, best guess first. Sent in order; the laptop lines them up, so you can keep talking.
 let line = Promise.resolve();
 function send(said) {
-  const list = [].concat(said), fill = row(list[0]); fill({ wait: true, message: 'Sending…' });
+  const list = [].concat(said);
   line = line.then(async () => {
-    try { const r = await (await fetch('/say', { method: 'POST', headers: { 'content-type': 'application/json', 'x-voice-token': token }, body: JSON.stringify({ text: list }) })).json(); rows.set(r.n, fill); fill({ wait: true, text: r.text, message: r.waiting ? `Waiting, number ${r.waiting} in line` : 'Doing it…' }); if (early.has(r.n)) { const e = early.get(r.n); early.delete(r.n); finished(e); } }
-    catch { fill({ ok: false, matched: true, message: 'Ground Control is not running. Start it again with start.bat.' }); }
+    try { await (await fetch('/say', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ text: list }) })).json(); }
+    catch { done({ matched: true, ok: false, text: list[0], message: 'Ground Control is not running. Start it again, then try once more.', ms: 0 }); }
   });
 }
 function heard(all) {
@@ -110,20 +229,38 @@ function heard(all) {
   if (paused && !list.some((s) => /^(?:please )?(?:(?:start|resume|continue) listening|wake up|listen again)$/i.test(s))) return;
   send(list);
 }
-const label = (main, hint) => { $('goLabel').textContent = main; $('goHint').textContent = hint; };
+
+// ---- Listening ------------------------------------------------------------------------------------------
+const label = (main) => { $('goLabel').textContent = main; $('title').textContent = 'Start listening'; };
 if (!A || !A.isSpeechRecognitionSupported()) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
 else {
-  A.addCallback('errorPermissionDenied', () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error'));
-  A.addCallback('errorPermissionBlocked', () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error'));
+  const blocked = () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error');
+  A.addCallback('errorPermissionDenied', blocked); A.addCallback('errorPermissionBlocked', blocked);
   A.addCallback('errorNetwork', () => state('Speech recognition needs the internet. Trying again…', 'error'));
-  A.addCallback('soundstart', () => { if (!paused) state('Hearing you…', 'hearing'); });
-  A.addCallback('start', () => { if (!paused) state('Listening. Speak to the window in front.', 'listening'); });
+  A.addCallback('soundstart', () => { if (!paused) state('Say “stop listening” to pause', 'hearing'); });
+  A.addCallback('start', () => { step('mic'); if (!paused) state('Say “stop listening” to pause', 'listening'); });
 }
-function stop(msg, mic) { on = false; A.abort(); label('Start listening', 'Then click the app you want to control'); $('go').classList.remove('on'); $('go').setAttribute('aria-pressed', 'false'); state(msg || 'Stopped. Press Start to listen again.', mic || 'off'); }
-function go() { on = true; paused = false; A.setLanguage($('lang').value); A.start({ autoRestart: true, continuous: true }); // the microphone stays open between phrases
-  const mic = A.getSpeechRecognizer(); let done = 0; const begin = mic.onstart; mic.onstart = () => { done = 0; begin && begin(); };
-  mic.onresult = (e) => { for (let i = Math.max(done, e.resultIndex); i < e.results.length; i++) if (e.results[i].isFinal) { done = i + 1; heard(Array.from(e.results[i], (x) => x.transcript)); } };
-  label('Stop listening', 'Or say “stop listening” to pause'); $('go').classList.add('on'); $('go').setAttribute('aria-pressed', 'true'); }
+function stop(msg, mic) {
+  on = false; A.abort(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
+  label('Start listening'); $('go').setAttribute('aria-pressed', 'false');
+  state(msg || 'Then click the window you want to control', mic || 'off'); talkingTo(null);
+}
+function go() {
+  quiet(); on = true; paused = false; document.body.classList.add('on'); A.setLanguage($('lang').value);
+  const mic = A.getSpeechRecognizer(); mic.interimResults = true; // words show while you are still saying them
+  let seen = 0; const begin = mic.onstart; mic.onstart = () => { seen = 0; begin && begin(); };
+  mic.onresult = (e) => {
+    let interim = '';
+    for (let i = Math.max(seen, e.resultIndex); i < e.results.length; i++) {
+      if (e.results[i].isFinal) { seen = i + 1; live(e.results[i][0].transcript, true); heard(Array.from(e.results[i], (x) => x.transcript)); }
+      else interim += e.results[i][0].transcript;
+    }
+    if (interim.trim() && !paused) { live(interim); if (document.body.dataset.mic !== 'hearing') state('Say “stop listening” to pause', 'hearing'); }
+  };
+  A.start({ autoRestart: true, continuous: true }); // the microphone stays open between phrases
+  label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state('Say “stop listening” to pause', 'listening'); live('');
+  levels(); watchFront(); talkingTo(null);
+}
 $('go').onclick = () => (on ? stop() : go());
-$('lang').onchange = () => { localStorage.lang = $('lang').value; if (on) { A.abort(); setTimeout(go, 300); } };
+$('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) { A.abort(); setTimeout(go, 300); } };
 $('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };

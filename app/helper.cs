@@ -9,14 +9,14 @@ using System; using System.Collections.Generic; using System.Drawing; using Syst
 using FlaUI.Core; using FlaUI.Core.AutomationElements; using FlaUI.Core.Definitions; using FlaUI.UIA3;
 using Ocr = global::Windows.Media.Ocr; using Wgi = global::Windows.Graphics.Imaging; using Smtc = global::Windows.Media.Control;
 
-// The two see-through windows the person sees: the caption bar near the bottom of the screen and the yellow
-// number tags. Same look as the app window and the website: a navy strip with the logo's yellow down its
-// left edge, "phrase" -> result, and yellow number tags.
+// The two see-through windows the person sees: the caption bar near the bottom of the screen and the orange
+// number tags. Same look as the app window and the launch film: a charcoal strip with an orange edge,
+// "phrase" -> result, and orange number tags.
 // Drawn with per-pixel alpha (UpdateLayeredWindow) so rounded corners and shadows are smooth.
 class Overlay : Form {
   public string Message = ""; public List<KeyValuePair<Point, string>> Marks = new List<KeyValuePair<Point, string>>(); public List<Rectangle> Cells = new List<Rectangle>(); readonly bool numbers;
-  static readonly Color Slate = Color.FromArgb(12, 19, 56), Edge = Color.FromArgb(34, 54, 196), Ink = Color.FromArgb(255, 255, 255), Soft = Color.FromArgb(201, 211, 255),
-    Tag = Color.FromArgb(255, 194, 26), TagInk = Color.FromArgb(12, 19, 56), Done = Color.FromArgb(111, 211, 155), Fail = Color.FromArgb(255, 143, 122);
+  static readonly Color Slate = Color.FromArgb(17, 17, 19), Edge = Color.FromArgb(255, 91, 20), Ink = Color.FromArgb(255, 255, 255), Soft = Color.FromArgb(190, 190, 196),
+    Tag = Color.FromArgb(255, 91, 20), TagInk = Color.FromArgb(255, 255, 255), Done = Color.FromArgb(76, 201, 131), Fail = Color.FromArgb(255, 143, 102);
   public static float S = 1; // screen scale (1 at 96 dpi)
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   public Overlay(bool numbers) {
@@ -31,7 +31,7 @@ class Overlay : Form {
 
   static FontFamily Family(params string[] names) { foreach (var n in names) { try { return new FontFamily(n); } catch (ArgumentException) { } } return FontFamily.GenericSansSerif; }
   static readonly FontFamily Face = Family("Segoe UI Variable Text", "Segoe UI");
-  static readonly FontFamily Sign = Family("Bahnschrift", "Segoe UI"); // Windows' own DIN face, close to the website's signage letters
+  static readonly FontFamily Sign = Family("Segoe UI Variable Display", "Segoe UI"); // Windows' own face closest to Inter, the window's letters
   static Font SignFont(float px) { foreach (var st in new[] { FontStyle.Bold, FontStyle.Regular }) if (Sign.IsStyleAvailable(st)) return new Font(Sign, px, st, GraphicsUnit.Pixel); return new Font(Face, px, FontStyle.Bold, GraphicsUnit.Pixel); }
   static GraphicsPath Round(RectangleF r, float rad) {
     var p = new GraphicsPath(); float d = rad * 2; p.AddArc(r.X, r.Y, d, d, 180, 90); p.AddArc(r.Right - d, r.Y, d, d, 270, 90); p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90); p.AddArc(r.X, r.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
@@ -52,7 +52,7 @@ class Overlay : Form {
   // One piece of a caption line: text in a font and colour, or (when Text is null) a status dot or a divider.
   class Run { public string Text; public Font Font; public Color Color; public float Width; public int Kind; } // Kind 0 text, 1 dot, 2 divider
   static float Ascent(Font f) { var st = f.Style; return f.Size * f.FontFamily.GetCellAscent(st) / f.FontFamily.GetEmHeight(st); }
-  // The caption: a dark strip sized to what it says, with the logo's yellow down its left edge.
+  // The caption: a dark strip sized to what it says, with orange down its left edge.
   // A heard line reads: “what was said”  |  ● what happened. Every piece sits on one shared baseline.
   public static Bitmap Bar(string[] lines, int maxW) {
     float s = S, padX = 24 * s, padY = 14 * s, edge = 6 * s, lineH = 34 * s, margin = 24 * s, gap = 14 * s, dot = 9 * s;
@@ -107,7 +107,7 @@ class Overlay : Form {
     }
   }
 
-  // The numbers: yellow tags where things can be said, and outlines for the 3 x 3 grid.
+  // The numbers: orange tags where things can be said, and outlines for the 3 x 3 grid.
   public void ShowMarks() {
     Bounds = SystemInformation.VirtualScreen;
     using (var bmp = Tags(Marks, Cells, Bounds)) Push(bmp);

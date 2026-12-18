@@ -120,6 +120,24 @@ const run = async (said, sc) => { helper.ask = sc.ask; const c = P.parse(said); 
   r = await A.handle('cancel the timer'); eq(r.message, 'Cancelled 2 timers', 'cancel timers');
   s = scene({ proc: 'notepad' }); helper.ask = s.ask; r = await A.handle("type today's date"); eq([s.did.length, /^type \S/.test(s.did[0] || '')], [1, true], 'types the date');
 
+  // ---- What the window shows: a near miss gets the closest name, the line-up is told to the window ----
+  const MAIL = [{ type: 'Button', name: 'Archive', x: 300, y: 80, w: 80, h: 30 }, { type: 'Button', name: 'Reply', x: 400, y: 80, w: 70, h: 30 }, { type: 'Button', name: 'Forward', x: 480, y: 80, w: 80, h: 30 }];
+  s = scene({ proc: 'olk', title: 'Inbox - Mail', els: MAIL }); helper.ask = s.ask; r = await A.handle('click Archieve');
+  eq([r.asked, r.message, r.suggest], [true, 'Not sure. Did you mean "Archive"? Say "yes"', { from: 'Archieve', to: 'Archive' }], 'a near miss asks, and tells the window the name it means');
+  await A.handle('no'); r = await A.handle('click Settings'); eq([r.ok, r.message, r.suggest], [false, `Can't see "Settings" on screen`, undefined], 'nothing close: no suggestion');
+  eq(A.closest([{ kind: 'front', type: 'Button', name: 'Send (Ctrl+Enter)' }, { kind: 'back', type: 'Button', name: 'Semd' }], 'semd'), 'Send', 'the closest name ignores windows behind and shortcut hints');
+  eq(A.closest([{ kind: 'front', type: 'Button', name: 'Reply all' }], 'archive'), null, 'and offers nothing that is not close');
+  eq(await A.front(), { app: 'Mail', page: 'Inbox', proc: 'olk' }, 'the window in front, for "Talking to"');
+  const seenLines = []; const off = A.onQueue((l) => seenLines.push(l));
+  let slow = true; s = scene({ proc: 'notepad' }); const base = s.ask; helper.ask = async (op, ...a) => { if (op === 'type' && slow) await new Promise((res) => setTimeout(res, 150)); return base(op, ...a); };
+  const j1 = A.submit('type one'), j2 = A.submit('type two'), j3 = A.submit('type three');
+  eq(A.lineUp().waiting.map((j) => j.text), ['type two', 'type three'], 'two wait while the first runs');
+  eq(A.dropOne(j2.n), true, 'the × drops one waiting command'); eq(A.dropOne(j2.n), false, 'and only once');
+  const [r1, r2, r3] = await Promise.all([j1.done, j2.done, j3.done]); slow = false;
+  eq([r1.ok, r2.dropped, r2.message, r3.ok], [true, true, 'Cancelled', true], 'the dropped one never runs, the others do');
+  eq(s.did.filter((x) => /^type/.test(x)).map((x) => x.replace(/\s+/g, ' ')), ['type one', 'type three'], 'only the kept ones are typed');
+  const last = seenLines[seenLines.length - 1]; eq([seenLines.length > 3, last.running, last.waiting], [true, null, []], 'the window hears every change, ending empty'); off();
+
   // ---- Every phrase the app and the website list is understood and has something that carries it out ----
   global.window = {}; require('./phrases.js');
   for (const [head, list] of window.VoicePhrases) for (const raw of list) {

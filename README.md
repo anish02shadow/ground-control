@@ -2,7 +2,7 @@
 
 Control Windows with your voice. No AI, no account, no subscription.
 
-Say "show numbers" and every button, link and field on screen gets a yellow number. Say the number and it's clicked.
+Say "show numbers" and every button, link and field on screen gets an orange number. Say the number and it's clicked.
 Say "open Notepad", "scroll down a bit", "type hello world" or "volume 30" and it happens. Ground Control matches what
 you say against plain rules on your own computer. It doesn't send your screen or your words to a model.
 
@@ -34,7 +34,7 @@ Nothing is installed: to remove it, delete the folder.
 | volume 30, mute | sound |
 | stop listening | pauses until you say "start listening" |
 
-The window lists them all under **What you can say**, and you can type a phrase there to try it.
+The window lists them all under **All you can say**, and you can type a command in the box at the bottom to try it.
 
 ## What it needs
 

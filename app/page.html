@@ -2,21 +2,61 @@
 <link rel="stylesheet" href="/ui/app.css">
 <script>document.documentElement.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');</script>
 <body data-mic="off">
-<div class="top">
-<header class="bar">
-  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6" fill="#ffc21a"/><path d="M7 9v6M10.5 6.5v11M14 9v6" stroke="#0c1338" stroke-width="2.2" stroke-linecap="round"/><circle cx="17.5" cy="12" r="1.4" fill="#0c1338"/></svg>Ground Control</div>
-  <div class="tools">
-  <label class="accent" for="lang"><span class="sr">Accent</span><select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label>
-    <button id="theme" class="theme" type="button" aria-label="Switch to dark theme" title="Light or dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+<header class="hd">
+  <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M9 13v6M13 9.5v13M17 12v8" stroke="var(--logo-ink)" stroke-width="2.4" stroke-linecap="round"/><circle cx="22.5" cy="16" r="2.1" fill="var(--or)"/></svg>
+  <span class="nm">Ground Control</span>
+  <span class="pill" id="pill" aria-hidden="true"><i></i><span id="pillText">Off</span></span>
+  <button class="icon" id="gear" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <div class="menu" id="settings" hidden>
+    <label>Language<select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label>
+    <label>Look<select id="theme"><option value="">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </div>
 </header>
-<section class="mic">
-  <button id="go" class="talk" type="button" aria-pressed="false"><span class="dot"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></span><span><span id="goLabel">Start listening</span><small id="goHint">Then click the app you want to control</small></span></button>
-  <p id="state" class="state" role="status">Press Start and allow the microphone. Speak to whichever window is in front.</p>
+
+<section class="hero" id="hero">
+  <button id="go" class="big" type="button" aria-pressed="false" aria-describedby="state"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="sr" id="goLabel">Start listening</span></button>
+  <div class="copy">
+    <p class="kicker" id="kicker"></p>
+    <h1 class="title" id="title">Start listening</h1>
+    <p class="heard" id="heard" aria-hidden="true"><span id="said"></span><span class="tail" id="tail"></span><i class="car"></i></p>
+  </div>
+  <div class="foot"><span class="meter" id="meter" aria-hidden="true"></span><p class="state" id="state" role="status">Then click the window you want to control</p></div>
 </section>
+
+<div class="tgt" id="tgt"><span class="ap" id="tgtIcon">?</span><span id="tgtText">No window picked yet</span><span class="hint" id="tgtHint">Click any app after you start</span></div>
+
+<main class="feed" id="feed">
+  <section id="welcome">
+    <div class="first-wrap" id="first">
+      <h2 class="sec">Get going<span class="r" id="firstCount">0 of 3 done</span></h2>
+      <ol class="first">
+        <li data-step="mic"><i>1</i>Allow the microphone</li>
+        <li data-step="window"><i>2</i>Click Start, then click into any app</li>
+        <li data-step="numbers"><i>3</i>Say “show numbers”, then say a number</li>
+      </ol>
+    </div>
+    <h2 class="sec">Try saying</h2>
+    <div class="chips" id="chips"></div>
+  </section>
+  <section id="nowSec" hidden>
+    <h2 class="sec">Now<span class="r">Say “cancel that” to drop the last one</span></h2>
+    <ol class="q" id="now"></ol>
+  </section>
+  <section id="doneSec" hidden>
+    <h2 class="sec">Done<span class="r">Today</span></h2>
+    <ol class="log" id="log" aria-live="polite"></ol>
+  </section>
+</main>
+
+<footer class="cb">
+  <form id="f"><label class="in"><span class="pr" aria-hidden="true">&gt;_</span><input id="t" placeholder="Type a command instead" autocomplete="off" aria-label="Type a command"><kbd>Enter</kbd></label></form>
+  <div class="ft"><button type="button" id="langBtn">English (India)</button><button type="button" id="all" aria-controls="sheet">All you can say ›</button></div>
+</footer>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-hd"><h2>All you can say</h2><button class="icon" id="sheetClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="sheet-sub">Tap one to put it in the box, then press Enter.</p>
+  <div class="say" id="say"></div>
 </div>
-<main id="log" class="log" aria-live="polite"><p class="empty" id="empty">Each thing you say lands here, with every word labelled by the job it does. Try <b>“show numbers”</b>, <b>“scroll down”</b> or <b>“open Notepad”</b>.</p></main>
-<form class="try" id="f"><input id="t" placeholder="Or type a phrase to try it" autocomplete="off" aria-label="Phrase to try"><button>Try</button></form>
-<details class="help" id="help"><summary>What you can say <span>Tap one to put it in the box <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span></summary><div class="say" id="say"></div></details>
 <script src="/annyang.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script>
 </body></html>

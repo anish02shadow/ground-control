@@ -6,19 +6,30 @@ const actions = require('./actions');
 const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
 const FILES = { '/annyang.js': 'vendor/annyang.iife.min.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
-  ...Object.fromEntries(['big-shoulders-display-latin-wght-normal', 'b612-latin-400-normal', 'b612-latin-700-normal'].map((f) => [`/ui/fonts/${f}.woff2`, `ui/fonts/${f}.woff2`])) };
+  '/ui/fonts/inter-latin-wght-normal.woff2': 'ui/fonts/inter-latin-wght-normal.woff2' };
 const TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2' };
 // The window draws each phrase as a strip of labelled words, using the same phrase rules as the laptop side.
 const PARSER = `(function () {\n  var defs = {\n${['words', 'parse'].map((n) => `'./${n}': function (module, exports, require) {\n${fs.readFileSync(path.join(__dirname, n + '.js'), 'utf8')}\n}`).join(',\n')}\n  }, cache = {};\n  function req(n) { if (cache[n]) return cache[n].exports; var m = (cache[n] = { exports: {} }); defs[n](m, m.exports, req); return m.exports; }\n  window.GroundControl = req('./parse');\n})();\n`;
 const LOG = path.join(__dirname, 'log.txt');
-const listeners = new Set();
+const listeners = new Set(); let seen = null;
+actions.onQueue((l) => { const line = JSON.stringify({ type: 'queue', ...l }) + '\n'; for (const c of listeners) c.write(line); });
 const server = http.createServer((req, res) => {
   const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
   if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
   if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
   if (req.method === 'GET' && req.url === '/parse.js') return end(200, TYPES['.js'], PARSER);
   if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
-  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write('\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command
+  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command, and one each time the line-up changes
+  // The window in front, for the "Talking to" line. Asked often, so a fresh answer is reused for a moment.
+  if (req.method === 'GET' && req.url === '/front' && req.headers['x-voice-token'] === TOKEN) {
+    if (!seen || Date.now() - seen.at > 800) seen = { at: Date.now(), p: actions.front().then((w) => w, () => null) };
+    seen.p.then((w) => end(200, 'application/json', JSON.stringify(w))); return;
+  }
+  if (req.method === 'POST' && req.url === '/drop' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+    req.on('end', () => { let n; try { n = Number(JSON.parse(b).n); } catch { return end(400, 'text/plain', 'bad'); } end(200, 'application/json', JSON.stringify({ dropped: actions.dropOne(n) })); });
+    return;
+  }
   // Only our own page knows the token, so other websites can't send commands.
   if (req.method === 'POST' && req.url === '/say' && req.headers['x-voice-token'] === TOKEN) {
     let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });

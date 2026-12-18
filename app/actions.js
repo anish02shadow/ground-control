@@ -145,13 +145,27 @@ async function locate(T, act, o = {}) { // calls act(element) when there is exac
   if (f.sure && f.items.length === 1) return act(f.items[0]);
   if (f.sure && f.items.length > 1) { const items = f.items.slice(0, 40); await number(items, act); return ok(`${items.length} matches: say a number`, { asked: true }); }
   if (T.placeElse) return act(spot(T.placeElse, await area(T.placeElse.of))); if (o.else) return o.else(view);
-  if (f.items.length && !o.exact) { const items = f.items.slice(0, 6); await number(items, act, true); return ok(items.length > 1 ? 'Not sure. Did you mean one of these? Say the number' : `Not sure. Did you mean "${label(items[0])}"? Say "yes"`, { asked: true }); }
+  if (f.items.length && !o.exact) { const items = f.items.slice(0, 6); await number(items, act, true); return ok(items.length > 1 ? 'Not sure. Did you mean one of these? Say the number' : `Not sure. Did you mean "${label(items[0])}"? Say "yes"`, { asked: true, ...(items.length === 1 && T.text && !T.kindOnly ? { suggest: { from: T.text, to: label(items[0]) } } : {}) }); }
   if (!o.again && !halt && T.text && !T.rel && T.nth === undefined && !T.region && !T.kindOnly && T.zone !== 'desktop') { // scrolled out of sight, or the page is still loading: one more look
     const hid = R.prep(elements(await ask('scan', 'hidden').catch(() => [])).els), r = R.ranked(hid, T, { icons: false }).filter((x) => x.s >= 90);
     if (r.length === 1 && /o/.test(r[0].e.flags || '') && (await ask('into', r[0].e.id).then(() => true, () => false))) { await nap(400); return locate(T, act, { ...o, again: true }); }
     if (!r.length) { await nap(700); return locate(T, act, { ...o, again: true }); }
   }
-  const what = T.full || T.text; return no(f.missing && norm(f.missing) !== norm(what) ? `Can't see "${f.missing}" on screen` : `Can't see "${what}" on screen`);
+  const what = T.full || T.text, near = T.text && !T.kindOnly ? closest((view.seen && view.seen.els) || [], T.text) : null;
+  return no(f.missing && norm(f.missing) !== norm(what) ? `Can't see "${f.missing}" on screen` : `Can't see "${what}" on screen`, near ? { suggest: { from: T.text, to: near } } : {});
+}
+// The name on screen closest to one that wasn't found ("Archieve" -> "Archive"), so the window can offer it as a one-tap fix.
+// Plain letter-by-letter distance: it only suggests, the person decides.
+function edits(a, b) { const d = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { let prev = d[0]; d[0] = i; for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return d[b.length]; }
+function closest(els, text) {
+  const want = norm(text); if (want.length < 3) return null; let best = null;
+  for (const e of els) {
+    if (e.kind !== 'front' && e.kind !== 'popup') continue; if (!CLICKABLE.has(e.type)) continue;
+    const name = R.bare(e.name).trim(), k = norm(name); if (!k || k === want || k.length > 40) continue;
+    const d = edits(want, k), score = 1 - d / Math.max(want.length, k.length);
+    if (score >= 0.6 && (!best || score > best.score)) best = { name, score };
+  }
+  return best ? best.name : null;
 }
 const at = (e) => { const m = mid(e); return [Math.round(m.x), Math.round(m.y)]; };
 const clicker = (c) => async (e) => {
@@ -420,8 +434,17 @@ async function doOne(c, o) {
 let last = null, seq = 0, running = null; const queue = []; // { n, text, cmds, rest, finish }
 // heard: what speech recognition is most sure of, then its other guesses.
 function understand(heard) { const list = [].concat(heard).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4); for (let i = 0; i < list.length; i++) { const fix = P.correction(list[i]), cmds = fix ? fix.cmds : P.parse(list[i]); if (cmds) return { text: list[i], cmds, rest: list.slice(i + 1), fix: fix && fix.how }; } return { text: list[0] || '', cmds: null, rest: [] }; }
+// The window shows what is running and what is waiting. Anyone listening hears about every change.
+const watchers = new Set();
+const lineUp = () => ({ running: running ? { n: running.n, text: running.text } : null, waiting: queue.map((j) => ({ n: j.n, text: j.text })) });
+const changed = () => { const l = lineUp(); for (const f of watchers) { try { f(l); } catch {} } };
+const onQueue = (f) => { watchers.add(f); return () => watchers.delete(f); };
+// The × beside a waiting command in the window: drops that one only.
+function dropOne(n) { const i = queue.findIndex((j) => j.n === n); if (i < 0) return false; const [j] = queue.splice(i, 1); drop(j, 'Cancelled'); changed(); return true; }
+// The app the person is talking to, for the "Talking to" line. Looks without bringing anything to the front.
+async function front() { const w = await target(true); const p = parts(w), app = appOf(w); return { app, page: p.filter((x) => squash(x) !== squash(app))[0] || '', proc: w.proc }; }
 const drop = (job, why) => job.finish({ matched: true, id: job.cmds.map((c) => c.id).join('+'), text: job.text, ok: true, dropped: true, message: why, ms: 0 });
-const emptyQueue = (why) => { const n = queue.length; for (const j of queue.splice(0)) drop(j, why); return n; };
+const emptyQueue = (why) => { const n = queue.length; for (const j of queue.splice(0)) drop(j, why); if (n) changed(); return n; };
 // Takes a phrase at any time, also while something is running. Returns at once:
 // { n, text, waiting } and done, a promise for the result. Commands run one by one in the order they were said.
 function submit(heard) {
@@ -432,11 +455,11 @@ function submit(heard) {
   if (id === 'pause') return now({ message: 'Paused. Say "start listening"' }); if (id === 'resume') return now({ message: 'Listening' });
   if (id === 'stop') { halt = true; stopAuto(); const k = emptyQueue('Dropped'); return now({ message: k ? `Stopped. Dropped ${k} waiting` : 'Stopped' }); }
   if (id === 'queue') return now({ message: queue.length ? queue.map((j, i) => `${i + 1}. ${j.text}`).join('\n') : 'Nothing is waiting' });
-  if (id === 'unqueue' || (id === 'cancel' && queue.length)) { const j = queue.pop(); if (j) { drop(j, 'Cancelled'); return now({ message: `Cancelled "${j.text}"` }); } if (running) { halt = true; return now({ message: `Stopped "${running.text}"` }); } return now({ message: 'Nothing is waiting' }); }
+  if (id === 'unqueue' || (id === 'cancel' && queue.length)) { const j = queue.pop(); if (j) { drop(j, 'Cancelled'); changed(); return now({ message: `Cancelled "${j.text}"` }); } if (running) { halt = true; return now({ message: `Stopped "${running.text}"` }); } return now({ message: 'Nothing is waiting' }); }
   if (fix) { const j = queue.pop(); if (j) drop(j, `Changed to "${text}"`); else if (running) halt = true; } // "no, click Save": replaces the last one
   let finish; const done = new Promise((r) => { finish = r; }), job = { n, text, cmds, rest, finish };
   const answer = showing() && ['pick', 'yes', 'digit', 'cancel', 'clear'].includes(id); if (answer || (fix && running)) queue.unshift(job); else queue.push(job); // the answer to "say a number" goes first
-  const waiting = running ? queue.indexOf(job) + 1 : queue.indexOf(job); if (waiting > 0 && !answer) say(`Next: ${text}${waiting > 1 ? `  (${waiting} waiting)` : ''}`); if (wakeUp) wakeUp(); work(); return { n, text, waiting, done };
+  const waiting = running ? queue.indexOf(job) + 1 : queue.indexOf(job); if (waiting > 0 && !answer) say(`Next: ${text}${waiting > 1 ? `  (${waiting} waiting)` : ''}`); if (wakeUp) wakeUp(); work(); changed(); return { n, text, waiting, done };
 }
 let wakeUp = null, working = false;
 async function work() {
@@ -444,7 +467,7 @@ async function work() {
   while (queue.length) {
     if (asked && showing() && !['pick', 'yes', 'digit', 'cancel', 'clear'].includes(queue[0].cmds[0].id)) { // said before the numbers came up: give the person time to answer
       const left = asked + 8000 - Date.now(); if (left > 0) { await new Promise((r) => { wakeUp = r; setTimeout(r, left); }); wakeUp = null; continue; } }
-    const job = queue.shift(); running = job; halt = false; asked = 0; let r; try { r = await runJob(job); } catch (e) { r = { matched: true, id: '', text: job.text, ok: false, message: e.message, ms: 0 }; } if (r.asked) asked = Date.now(); running = null; job.finish(r);
+    const job = queue.shift(); running = job; halt = false; asked = 0; changed(); let r; try { r = await runJob(job); } catch (e) { r = { matched: true, id: '', text: job.text, ok: false, message: e.message, ms: 0 }; } if (r.asked) asked = Date.now(); running = null; job.finish(r); changed();
   }
   working = false;
 }
@@ -459,4 +482,4 @@ async function runJob({ text, cmds, rest }) {
 const handle = (heard) => submit(heard).done;
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
 function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
-module.exports = { init, stop, handle, submit, understand, spoken, windows, appOf, View, ALLOWED, DO, ask };
+module.exports = { init, stop, handle, submit, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };

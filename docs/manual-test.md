@@ -6,9 +6,18 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 
 ## The window
 
-- [ ] Press the sun or moon button: the window switches between light and dark. Close Ground Control and start it again: it remembers.
-- [ ] Say ten or more things: every strip keeps its full height, the list scrolls, nothing overlaps.
-- [ ] The caption at the bottom of the screen fits its words and sits in the middle. With two screens, it shows on the screen of the app you're using.
+- [ ] First start: "Get going" shows 3 steps. Allowing the microphone ticks the first; pressing Start and clicking into any app ticks the second; "show numbers" then a number ticks the third. Once all three are ticked the list goes away and stays away.
+- [ ] While you speak, your words appear in the orange card as you say them (still-changing words in grey), and the little bars move with your voice.
+- [ ] The pill at the top says Off, Listening or Paused, matching what it does. "stop listening" pauses it; "start listening" carries on.
+- [ ] Click into Notepad, then into Chrome: the line under the card says "Talking to Notepad", then "Talking to Google Chrome · <page>" within about two seconds. Clicking the Ground Control window itself does not change it.
+- [ ] Say "click File then click Save as" and straight after "type hello": the first shows under **Now** with a spinner, the second waits with a number and a ×. Press the ×: it moves to Done as "Cancelled" and is never typed.
+- [ ] In a window with an Archive button, say "click Archieve": Done shows "Did you mean "Archive"?" with a **Click "Archive"** button. Press it: Archive is clicked.
+- [ ] Say "click Wombat" where nothing is close: Done shows "Can't see" with **Show numbers**. Press it: numbers appear.
+- [ ] Say "hello there": Done shows it greyed out with **See all you can say**, which opens the list.
+- [ ] The gear opens Language and Look. Look: Match Windows, Light or Dark change the window at once. Close Ground Control and start it again: it remembers both.
+- [ ] Type a command in the box at the bottom and press Enter: it runs like a spoken one.
+- [ ] Say ten or more things: the Done list scrolls, nothing overlaps.
+- [ ] The caption at the bottom of the screen is charcoal with an orange edge, fits its words and sits in the middle. With two screens, it shows on the screen of the app you're using. Number tags are orange with white numbers.
 
 ## YouTube in Chrome or Edge (start a video, then leave the mouse outside the video)
 

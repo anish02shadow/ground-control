@@ -20,7 +20,7 @@ Try saying
   volume 30
   stop listening
 
-The window has the full list under "What you can say".
+The window has the full list under "All you can say".
 
 You need
   Windows 10 or 11, 64-bit
