@@ -2,6 +2,8 @@
 // parse("click the gear next to Search") ->
 //   [{ id:'click', target:{ rel:'beside', text:'gear', to:{ text:'Search' } } }]
 // Every rule must match the WHOLE phrase, so ordinary talk returns null.
+// The rules are in four lists, tried in this order by one(): FIXED, MORE, PLAYER, RULES. The first that matches wins.
+// docs/parser.md explains them. This file also runs in the browser, so it can't use Node's own modules.
 const W = require('./words');
 const { V, KIND, REL } = W;
 const re = (body) => new RegExp(`^(?:${body})$`, 'i');
@@ -130,6 +132,7 @@ const run = (id, args) => ({ id: 'run', cmd: id, args: args || {} });
 const key = (combo, times, say) => ({ id: 'key', combo, times: times || 1, ...(say ? { say } : {}) });
 const media = (what) => ({ id: 'media', what });
 const MEDIA = '(?:song|track|music|video|episode|movie|show|film|clip|audio|media|playback|player|podcast|it|that|this)';
+// [pattern, command or (m) => command, optional (m, s) => false to refuse]. Returning null here ends the search.
 const FIXED = [
   ['stop listening|pause listening|stop hearing|go to sleep mode|mute yourself|stop voice control|turn off voice control', { id: 'pause' }], ['start listening|resume listening|wake up|start voice control|listen again|continue listening', { id: 'resume' }],
   [`(?:show|display|put|give me)(?: me)?(?: the| all)?(?: the)? (?:numbers|labels|hints|tags|numbering)(?: on (?:the )?screen| everywhere)?|number everything|label everything|numbers on`, { id: 'numbers' }],
@@ -224,6 +227,8 @@ const SHELLRUN = `${SHELLWORD}|rm|del|rmdir|rd|mv|cp|copy|move|ren|git|node|go|m
 const BRANCH = (s) => spokenText(s).toLowerCase().replace(/^(?:the |a )/, '').replace(/ branch$/, '').replace(/\s+/g, '-');
 const OPS = { plus: '+', 'added to': '+', add: '+', and: '+', minus: '-', less: '-', 'take away': '-', times: '*', 'multiplied by': '*', x: '*', into: '*', 'divided by': '/', over: '/', 'by': '/' };
 const PAGES = new Set('display night_light sound notifications focus power battery storage bluetooth printers mouse touchpad wifi vpn proxy mobile_hotspot airplane_mode personalization background colors lock_screen themes installed_apps default_apps startup_apps accounts sign_in_options date_time language keyboard windows_update privacy camera_privacy microphone_privacy location_privacy windows_security recovery about multitasking accessibility clipboard gaming'.split(' '));
+// [pattern, command or (m, s) => command, optional (m, s) => false to refuse]. Returning null tries the next rule.
+// Most new phrases go here, under the comment that fits.
 const MORE = [
   ['no|nope|no no|don\'t|do not|no don\'t|no do not', { id: 'cancel' }],
   // windows and the desktop
@@ -381,6 +386,7 @@ const SWITCHES = { captions: '(?:closed )?captions?|sub ?titles?|subs|cc', autop
 const LISTS = { quality: '(?:video |picture |playback |stream(?:ing)? )?(?:quality|resolution)', subtitles: '(?:closed )?(?:captions?|sub ?titles?|subs)(?: language| track)?', audio: '(?:audio|sound|voice|dub|dubbing)(?: language| track)?|language' }, LIST = Object.values(LISTS).join('|'), listOf = (w) => Object.keys(LISTS).find((k) => re(LISTS[k]).test(w));
 const LANG = 'english|hindi|japanese|spanish|french|german|italian|portuguese|korean|chinese|mandarin|cantonese|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|urdu|arabic|russian|turkish|thai|indonesian|vietnamese|polish|dutch|swedish', RES = '(?:144|240|360|480|720|1080|1440|2160|4320) ?p?(?:60)?|[248] ?k|full hd|ultra hd|uhd|hd|sd', THING = '(?:video|song|movie|episode|show|track|playlist|album|clip|music)';
 const option = (what, value) => ({ id: 'playeroption', what, value: value.toLowerCase().replace(/^(?:the )/, '') }), flip = (what, on) => ({ id: 'playerswitch', what, ...(on === undefined ? {} : { on }) });
+// [pattern, (m, s) => command]. Returning null tries the next rule.
 const PLAYER = [
   [`(?:turn|switch|put) (on|off) (?:the |my )?(${SWITCH})|(?:turn|switch|put) (?:the |my )?(${SWITCH}) (on|off)`, (m) => flip(switchOf(m[2] || m[3]), /on/i.test(m[1] || m[4]))], [`(?:the )?(${SWITCH}) (on|off)`, (m) => flip(switchOf(m[1]), /on/i.test(m[2]))],
   [`(show|enable|display|add|start|hide|disable|remove|stop|no) (?:the |me the )?(${SWITCH})`, (m) => flip(switchOf(m[2]), !/hide|disable|remove|stop|no/i.test(m[1]))], [`(?:toggle )?(?:the )?(${SWITCH})`, (m) => flip(switchOf(m[1]))], [`(loop|repeat|shuffle) (?:the |this |my |these )?(?:${THING}s?|it|all)`, (m) => flip(/shuffle/i.test(m[1]) ? 'shuffle' : 'loop', true)],
@@ -395,11 +401,12 @@ const PLAYER = [
   [`(?:skip|go|jump|forward|seek|move) (?:the ${THING} )?(?:all the way )?to (?:the )?(?:very )?end`, (m, s) => (/^(?:go|move|jump)/i.test(s) && !new RegExp(THING, 'i').test(s) ? null : { id: 'seek', pct: 0.985 })], [`(?:go|skip|jump|move|take (?:it|the ${THING})) (?:a (?:bit|little)(?: bit)?|slightly) (ahead|forward|back|backward)s?`, (m) => ({ id: 'seek', by: /back/i.test(m[1]) ? -10 : 10 })], [`(?:play|start|watch) (?:it|this|that|the ${THING}) (?:again|over)(?: again)?`, () => ({ id: 'seek', at: 0 })]
 ].map(([body, f]) => ({ r: re(body), f }));
 
-// [pattern, what it means]. The first rule that returns something wins.
 // Words that sound like another word: "quick on", "lick on" for "click on"; "dress", "price" for "press".
 const bones = (w) => w.toLowerCase().replace(/ck|c|q/g, 'k').replace(/z/g, 's').replace(/(.)\1+/g, '$1').replace(/[aeiouyhw]/g, '');
 function near(w, v) { const a = bones(w), b = bones(v); if (Math.abs(a.length - b.length) > 1 || a.length < 2) return false; let i = 0, j = 0, miss = 0; while (i < a.length || j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++miss > 1) return false; if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } } return true; }
 const KNOWN = re(longest([V.click, V.choose, V.open, V.close, V.hover, V.type, V.search, V.find, V.drag, V.check, V.uncheck, V.hold, V.release, V.right, V.double, 'the|a|an|and|or|to|on|my|your|this|that|is|was|what|how|select|delete'].join('|').split('|').filter((w) => !/ /.test(w)).join('|')));
+// [pattern, (m, s) => command]. The first rule that returns something wins; null tries the next one. Broad patterns
+// like "open (.+)" are here, so a phrase with its own meaning belongs in MORE, which is tried first.
 const RULES = [
   [`(?:wait|hold on|pause) (?:for )?(.+)`, (m, s) => { const d = duration(m[1].replace(/^(?:a )?(?:moment|bit|second)$/i, 'one second')); return d === null ? null : { id: 'wait', secs: Math.min(d, 600) }; }],
   // numbers on screen
@@ -537,7 +544,7 @@ function strip(s) {
   for (let i = 0; i < 6 && PRE.test(s) && !FIXED.some((x) => x.r.test(s)); i++) s = s.replace(PRE, ''); if (FREE.test(s)) return s;
   s = s.replace(/[.!?,;]+$/, ''); for (let i = 0; i < 4 && POST.test(s) && !VERBONLY.test(s.replace(POST, '')) && !OPENEND.test(s.replace(POST, '')); i++) s = s.replace(POST, ''); return s.trim();
 }
-function one(s) {
+function one(s) { // one command: the four lists, in order
   if (!s) return null;
   for (const x of FIXED) { const m = s.match(x.r); if (m && (!x.ok || x.ok(m, s))) return typeof x.out === 'function' ? x.out(m) : x.out; }
   for (const x of MORE) { const m = s.match(x.r); if (!m || (x.ok && !x.ok(m, s))) continue; const hit = typeof x.out === 'function' ? x.out(m, s) : x.out; if (!hit) continue; if (hit.in && !hit.else) { const was = older(s); if (was) return { ...hit, else: was }; } return hit; }

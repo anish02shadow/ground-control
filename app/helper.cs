@@ -416,6 +416,7 @@ static class P {
     }
     return CallNextHookEx(keyHook, code, w, l);
   }
+  // One command from app/helper.js: a holds its arguments, rows added to o are the answer. docs/helper.md lists them all.
   static void Do(string cmd, string[] a, StringBuilder o) {
     Func<int, int> I = delegate(int i) { return int.Parse(a[i]); };
     switch (cmd) {

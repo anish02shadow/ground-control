@@ -1,4 +1,4 @@
-// node poc\voice\sweep.js : whole families of phrases, not single examples. Every way of saying it x every thing it can be said about.
+// node app/sweep.js : whole families of phrases, not single examples. Every way of saying it x every thing it can be said about.
 const P = require('./parse'), R = require('./resolve'), W = require('./words'), { comboToVks } = require('../lib/win');
 let n = 0, bad = 0; const fam = {}, why = {}; let name = '';
 const check = (ok, what, got) => { n++; fam[name] = fam[name] || [0, 0]; fam[name][1]++; if (ok) fam[name][0]++; else { bad++; (why[name] = why[name] || []).push(`${what}  ->  ${JSON.stringify(got)}`.slice(0, 190)); } };
