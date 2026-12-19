@@ -16,7 +16,7 @@ const INSTALL = !args.includes('--no-install'), PROGRAM = path.join(OUT, 'progra
 
 // Only files tracked in git, so nothing local (browser profiles, logs, data/) can slip in.
 const tracked = execFileSync('git', ['ls-files', '-z', 'app', 'lib', 'package.json', 'package-lock.json'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
-const SKIP = [/^app\/(test|test-listen|sweep)\.js$/, /(^|\/)\.gitignore$/];
+const SKIP = [/^app\/(test|test-listen|test-mine|sweep)\.js$/, /(^|\/)\.gitignore$/];
 const files = tracked.filter((f) => !SKIP.some((re) => re.test(f)));
 
 fs.rmSync(OUT, { recursive: true, force: true });

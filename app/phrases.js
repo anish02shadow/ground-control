@@ -11,7 +11,7 @@ window.VoicePhrases = [
   ['Apps, tabs and windows', ['open Crunchyroll', 'close Chrome', 'switch to the YouTube tab', 'go to tab 3', 'new tab / close tab', 'go to youtube', 'go back', 'minimize', 'snap left', 'open Downloads folder']],
   ['Search', ['search for lofi', 'search for lofi on YouTube', 'google weather in Delhi', 'find the word banana']],
   ['Menus, switches, popups', ['open the country dropdown', 'choose India from the country dropdown', 'tick I agree', 'turn off notifications', 'set the size slider to 40', 'close the popup', 'accept cookies']],
-  ['Your own commands', ['when I say start work, open Slack and open VS Code', 'start work (runs all its steps)', 'show my commands', 'delete command start work (asks "yes" first)', 'add that / run all / save command (while building one)']],
+  ['Your own commands', ['when I say start work, open Slack and open VS Code', 'start work (runs all its steps)', 'show my commands (while building one: add that, run all, save command)', 'delete command start work (asks "yes" first)']],
   ['Several at once', ['open Notepad and type hello world', 'click File then click Save as', 'wait 3 seconds then press Enter']],
   ['Windows and screen', ['snap to the top left corner', 'move this window to the left monitor', 'turn on the magnifier', 'take a screenshot of this window', 'start screen recording / stop screen recording', 'open bluetooth settings', 'turn on night light']],
   ['Laptop settings', ['turn on do not disturb', 'keep the laptop awake for 2 hours', 'turn on battery saver', 'mute the laptop mic', 'switch audio to headphones', 'shut down the laptop (says it back, then "yes")', 'restart the laptop', 'put the laptop to sleep', 'empty the recycle bin', 'yes / no']],
