@@ -41,8 +41,30 @@ Nothing is installed: to remove it, delete the folder. What's new in each versio
 | play, pause, skip ahead 30 seconds, full screen | videos on YouTube, Netflix and more |
 | volume 30, mute, turn on night light | laptop settings |
 | open Notepad and type hello | several steps in one go |
+| when I say start work, open Slack and open VS Code | makes your own command (see below) |
 | cancel that, stop | drops the last command, or all of them |
 | stop listening, start listening | pauses and carries on |
+
+## Your own commands
+
+Teach it a name, and saying that name runs all its steps. Press **Your commands** at the bottom of the window, then
+**New command**:
+
+1. Type the name under **When I say**, like "start work".
+2. Pick a kind of step (Open an app, Go to a site, Type text, Press keys, Click, Wait, Volume, or one of your other
+   commands), fill it in and press **Try it**. It really runs, so you see whether it works.
+3. Press **Add**. Or turn on **Add each one that works** and just go through your routine: every command that works
+   is added. The **+** between two steps adds the next one there; drag a step to move it, × to remove it.
+4. **Run all** tries every step in order and ticks the ones that work. Then **Save**.
+
+Or say it in one go: "when I say start work, open Slack and open VS Code" opens the builder with those steps, ready to
+try. While it's open, "add that", "run all" and "save command" work too. "delete command start work" asks for "yes".
+
+The steps run one by one with the same rules as when you say them. A step that fails stops the rest, and the caption
+says which. Shutting down, emptying the Recycle Bin and risky terminal commands still wait for your "yes", then the
+rest carries on. A name that already means something, like "open Notepad" or "stop", can't be used. Your commands are
+kept in your Windows user folder (`%APPDATA%\Ground Control\commands.json`), so a new version keeps them; deleting
+the Ground Control folder doesn't remove them, so the list has **Delete all my commands**.
 
 ## Push-to-talk and your microphone
 

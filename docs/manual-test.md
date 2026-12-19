@@ -32,6 +32,21 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] Plug in a headset. The microphone list under the card shows it (also in the gear). Pick it, then speak into the headset with the laptop's own mic covered: it hears you, with Start and with the key. Unplug it: it says it's using the Windows default and still hears you.
 - [ ] "show numbers" with the key, let go, then hold again and say a number: it clicks.
 
+## Your own commands
+
+- [ ] Press **Your commands**, then **New command**. Type "start work" under When I say.
+- [ ] Press **Open an app**: the box says "open ". Make it "open notepad" and press **Try it**: Notepad opens and the card says It worked. Press **Add to "start work"**: it appears as step 1 with a tick, joined to When I say by the orange line.
+- [ ] Press **Wait**: a "Wait 2 seconds" pill is added. Hold Right Ctrl, say "type hello", let go: it types, and the card offers to add it.
+- [ ] Turn on **Add each one that works**, say "press enter" (it works, so it's added) and "click wombat" (it fails, so it isn't).
+- [ ] Press the **+** between steps 1 and 2, try "volume 30" and add it: it lands in that spot. Drag a step to another place; × removes one.
+- [ ] Press **Run all**: the steps run in order and each gets a tick. Make one fail (close Notepad first, then a "type" step in an app that can't take it) and run again: the steps after it aren't run.
+- [ ] Type "open notepad" as the name: a note says it already does something and Save stays off. Put "start work" back and press **Save**.
+- [ ] Back in the window, "start work" shows as a chip; press it, or hold Right Ctrl and say "start work": every step runs. "start working on it" doesn't run it.
+- [ ] Say "when I say focus, mute and volume 30": the builder opens with 2 steps. Say "run all", then "save command".
+- [ ] Make a command with "empty the recycle bin" in the middle: it stops and asks for "yes"; "yes" empties it and runs the rest. Run it again and say anything else: the rest is dropped.
+- [ ] "delete command focus" asks for "yes"; "yes" deletes it. Close Ground Control and start it again: "start work" is still there (in %APPDATA%\Ground Control).
+- [ ] Look in light and dark: the charcoal card, the orange line and the tiles all read clearly.
+
 ## YouTube in Chrome or Edge (start a video, then leave the mouse outside the video)
 
 - [ ] "captions on", then "captions off": captions turn on and off.

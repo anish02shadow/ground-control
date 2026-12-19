@@ -31,6 +31,10 @@
 <div class="tgt" id="tgt"><span class="ap" id="tgtIcon">?</span><span id="tgtText">No window picked yet</span><span class="hint" id="tgtHint">Click any app after you start</span></div>
 
 <main class="feed" id="feed">
+  <section id="mineSec" hidden>
+    <h2 class="sec">Your commands<span class="r">Say one to run it</span></h2>
+    <div class="minechips" id="mineChips"></div>
+  </section>
   <section id="welcome">
     <div class="first-wrap" id="first">
       <h2 class="sec">Get going<span class="r" id="firstCount">0 of 3 done</span></h2>
@@ -55,13 +59,15 @@
 
 <footer class="cb">
   <form id="f"><label class="in"><span class="pr" aria-hidden="true">&gt;_</span><input id="t" placeholder="Type a command instead" autocomplete="off" aria-label="Type a command"><kbd>Enter</kbd></label></form>
-  <div class="ft"><button type="button" id="langBtn">English (India)</button><button type="button" id="all" aria-controls="sheet">All you can say ›</button></div>
+  <div class="ft"><button type="button" id="mineBtn" class="or" aria-controls="mineView">Your commands ›</button><button type="button" id="all" aria-controls="sheet">All you can say ›</button></div>
 </footer>
+
+<section class="mview" id="mineView" hidden aria-label="Your commands"></section>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-hd"><h2>All you can say</h2><button class="icon" id="sheetClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <p class="sheet-sub">Tap one to put it in the box, then press Enter.</p>
   <div class="say" id="say"></div>
 </div>
-<script src="/listen.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script>
+<script src="/listen.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script><script src="/mine-ui.js"></script>
 </body></html>

@@ -79,8 +79,7 @@ $('theme').value = localStorage.theme || '';
 $('theme').onchange = () => { const v = $('theme').value; if (v) localStorage.theme = v; else localStorage.removeItem('theme'); root.dataset.theme = v || (dark.matches ? 'dark' : 'light'); };
 dark.addEventListener('change', (e) => { if (!localStorage.theme) root.dataset.theme = e.matches ? 'dark' : 'light'; });
 $('lang').value = localStorage.lang || 'en-IN';
-const langName = () => { $('langBtn').textContent = $('lang').selectedOptions[0].textContent; };
-langName();
+const langName = () => {};
 $('pttKey').value = pttKey();
 function talkLabels() {
   $('alt').hidden = !keyName(); $('altKey').textContent = keyName();
@@ -89,7 +88,6 @@ function talkLabels() {
 $('pttKey').onchange = () => { localStorage.pttKey = $('pttKey').value; if (held) key('cancel'); arm(pttKey()); talkLabels(); };
 const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
 $('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
-$('langBtn').onclick = (e) => { e.stopPropagation(); menu(true); $('lang').focus(); };
 $('settings').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => menu(false));
 
@@ -224,7 +222,7 @@ function done(r) {
 function finished(r) {
   if (r.type === 'queue') return lineUp(r);
   if (r.type === 'ptt') return key(r.state);
-  done(r);
+  done(r); if (window.GroundMine) GroundMine.result(r); // the command builder hears every result too
   if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state(hint(), 'listening'); }
 }
 (async function results() { // results and the line-up arrive here whenever they change
@@ -241,6 +239,7 @@ function send(said) {
 }
 function heard(all) {
   const list = all.map((s) => s.trim()).filter(Boolean); if (!list.length) return;
+  if (window.GroundMine && GroundMine.heard(list)) return; // "add that", "run all", "save command" while building one
   if (paused && !list.some((s) => /^(?:please )?(?:(?:start|resume|continue) listening|wake up|listen again)$/i.test(s))) return;
   send(list);
 }

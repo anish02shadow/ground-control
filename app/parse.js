@@ -579,4 +579,4 @@ function parseAll(text) {
 // Changing your mind: "no, click Save", "I meant scroll up", "open Chrome instead". -> { how, cmds }
 const FIX = re('(?:no(?:pe)?(?: no)*(?: wait)?|wait(?: no)?|sorry|oops|i mean|i meant|i said|actually|rather|change (?:that|it|the last (?:one|command)) to|not that|instead(?: of that)?)[, ]+(?:i (?:mean|meant|said) )?(.+)|(.+) instead');
 function correction(text) { const m = strip(tidy(text).replace(/^(?:ok|okay|hey) /i, '')).match(FIX) || tidy(text).replace(/[.!?]+$/, '').match(FIX); if (!m || FREE.test(tidy(text)) || /^wait \d|^wait (?:for|a|one|two|three|four|five|ten)\b/i.test(tidy(text))) return null; const cmds = parse(m[1] || m[2]); return cmds && cmds[0].id !== 'stop' ? { how: 'replace', cmds } : null; }
-module.exports = { parse, correction, target, keys, num, duration, describe, place };
+module.exports = { parse, correction, target, keys, num, duration, describe, place, split: (t) => split(strip(tidy(t))) };

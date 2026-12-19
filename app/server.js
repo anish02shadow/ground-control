@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const actions = require('./actions');
 const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
-const FILES = { '/listen.js': 'listen.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
+const FILES = { '/listen.js': 'listen.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/mine-ui.js': 'mine-ui.js', '/ui/app.css': 'ui/app.css',
   '/ui/fonts/inter-latin-wght-normal.woff2': 'ui/fonts/inter-latin-wght-normal.woff2',
   // The logo, which Chrome and Edge show on the app window and its taskbar button (made by packaging/icons.js).
   '/favicon.ico': 'ui/icon.ico' };
@@ -44,14 +44,38 @@ const server = http.createServer((req, res) => {
     let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });
     req.on('end', async () => {
       let text; try { text = [].concat(JSON.parse(b).text).map((t) => String(t || '').slice(0, 1000)).filter(Boolean).slice(0, 5); } catch { return end(400, 'text/plain', 'bad'); }
-      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); const r = { n: s.n, ...(await s.done) }; // answers at once, so the next phrase is never held up
-      for (const c of listeners) c.write(JSON.stringify(r) + '\n');
-      fs.appendFile(LOG, `${new Date().toLocaleTimeString()} | ${text.join(' / ')} | ${r.id || 'no match'} | ${String(r.message).replace(/\s*\n\s*/g, ' / ').slice(0, 300)} | ${r.ms} ms\n`, () => {});
+      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); report(s, text); // answers at once, so the next phrase is never held up
+    });
+    return;
+  }
+  // Your own commands: list, check, save, delete, and the builder's "Run all".
+  if (req.method === 'GET' && req.url === '/mine' && req.headers['x-voice-token'] === TOKEN) return end(200, 'application/json', JSON.stringify({ commands: actions.mine.all(), where: actions.mine.FILE }));
+  if (req.method === 'POST' && req.url === '/mine' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      let q; try { q = JSON.parse(b); } catch { return end(400, 'text/plain', 'bad'); }
+      const steps = [].concat(q.steps || []).map((x) => String(x || '').slice(0, 300)).slice(0, 40), name = String(q.name || '').slice(0, 80), was = q.was ? String(q.was).slice(0, 80) : '';
+      let out;
+      try {
+        if (q.op === 'check') out = actions.mine.check({ name, steps, was });
+        else if (q.op === 'save') out = actions.mine.save({ name, steps, was });
+        else if (q.op === 'delete') out = { ok: !!actions.mine.remove(name) };
+        else if (q.op === 'deleteAll') out = { ok: true, n: actions.mine.removeAll() };
+        else if (q.op === 'run') { if (!steps.length) out = { ok: false }; else { const s = actions.runSteps(name, steps); out = { ok: true, n: s.n }; report(s, [s.text]); } }
+        else return end(400, 'text/plain', 'bad');
+      } catch (e) { out = { ok: false, error: e.message }; }
+      end(200, 'application/json', JSON.stringify(out));
     });
     return;
   }
   end(404, 'text/plain', 'not found');
 });
+// When a command finishes: tell the window, and add a line to the log.
+async function report(s, text) {
+  const r = { n: s.n, ...(await s.done) };
+  for (const c of listeners) c.write(JSON.stringify(r) + '\n');
+  fs.appendFile(LOG, `${new Date().toLocaleTimeString()} | ${text.join(' / ')} | ${r.id || 'no match'} | ${String(r.message).replace(/\s*\n\s*/g, ' / ').slice(0, 300)} | ${r.ms} ms\n`, () => {});
+}
 function browser() {
   // Chrome unless you ask for Edge. Edge comes with Windows, so it is the fallback when Chrome is not installed.
   const find = (rel) => [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map((d) => path.join(d, rel)).find((f) => fs.existsSync(f));

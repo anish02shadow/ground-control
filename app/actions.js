@@ -3,7 +3,7 @@
 const os = require('os'), { spawn } = require('child_process');
 const registry = require('../lib/commands');
 const { comboToVks } = require('../lib/win');
-const helper = require('./helper'), detect = require('./detect'), R = require('./resolve'), P = require('./parse');
+const helper = require('./helper'), detect = require('./detect'), R = require('./resolve'), P = require('./parse'), mine = require('./mine');
 const { SITES, FOLDERS, MARKS } = require('./words');
 const ask = (...a) => helper.ask(...a), { norm, squash, mid, CLICKABLE } = R; // looked up on every call, so the tests can put a pretend screen behind it
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -422,6 +422,38 @@ const DO = {
   stop: async () => { halt = true; return stopAuto() ? ok('Stopped') : ok('Stopped'); }, toggle, set: setValue, nudge, expand, wait: async (c) => { await nap(c.secs * 1000); return halt ? no('Stopped') : ok(`Waited ${c.secs} seconds`); },
   run: (c, o = {}) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args, o.sure)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }
 };
+// ---- Your own commands -------------------------------------------------------------------------------------------------------------------------
+// Each step runs like you said it yourself, one after another. A step that fails stops the rest. A step that asks for
+// "yes" (shut down, empty the Recycle Bin, a risky terminal command) waits, and the "yes" carries on with the rest.
+const SLOW = new Set(['open', 'goto', 'switch', 'url', 'click', 'search']);
+async function runMine(name, steps, o = {}, depth = 0) {
+  const done = [], n = steps.length;
+  for (let i = 0; i < n; i++) {
+    if (halt) return no('Stopped', { steps: done });
+    const step = steps[i], sub = mine.find(step); let r, cmds = null;
+    if (sub && depth < 3) r = await runMine(sub.name, sub.steps, o, depth + 1);
+    else if (!(cmds = P.parse(step))) r = no('Not a command Ground Control knows');
+    else for (let j = 0; j < cmds.length; j++) { if (halt) { r = no('Stopped'); break; } r = await doOne(cmds[j], o); if (!r.ok || r.asked) break; if (j < cmds.length - 1) await nap(SLOW.has(cmds[j].id) ? 500 : 80); }
+    done.push({ text: step, ok: !!r.ok && !r.asked, message: String(r.message || '') });
+    const where = n > 1 ? `Step ${i + 1} of ${n}${depth ? ` in “${name}”` : ''}, “${step}”: ` : '';
+    if (r.asked) {
+      if (pending && !pending.mine && i < n - 1) pending = { ...pending, mine: true, then: { id: 'mineRest', first: pending.then, name, steps: steps.slice(i + 1) } }; // "yes" does this one, then the rest
+      return ok(`${where}${r.message}`, { asked: true, steps: done, ...(r.suggest ? { suggest: r.suggest } : {}) });
+    }
+    if (!r.ok) return no(`${where}${r.message}`, { steps: done });
+    if (i < n - 1) await nap(cmds && SLOW.has(cmds[cmds.length - 1].id) ? 500 : 150);
+  }
+  return ok(n === 1 ? done[0].message : `Ran all ${n} steps`, { steps: done });
+}
+function mineDo(c, o) { const m = c.steps ? c : mine.find(c.name); if (!m) return no(`You have no command called “${c.name}”`); return runMine(m.name, m.steps, o); }
+async function mineRest(c, o) { const r = await act(c.first, o); if (!r.ok || r.asked) return r; await nap(300); const rest = await runMine(c.name, c.steps, o); return rest.ok ? ok(`Done, and ran the other ${c.steps.length} step${c.steps.length > 1 ? 's' : ''}`, { steps: rest.steps }) : rest; }
+function teachDo(c) { return ok(c.steps.length ? `Opened “${c.name}” with ${c.steps.length} step${c.steps.length > 1 ? 's' : ''} to try` : `Opened “${c.name}”. Add its steps and try them`, { builder: { name: c.name, steps: c.steps } }); }
+function forget(c) { const m = mine.find(c.name); if (!m) return no(`You have no command called “${c.name}”`); return confirmStep(`delete your command “${m.name}”`, { id: 'forgetNow', name: m.name }); }
+function forgetNow(c) { const n = mine.remove(c.name); return n ? ok(`Deleted “${n}”`, { builder: 'changed' }) : no(`You have no command called “${c.name}”`); }
+Object.assign(DO, { mine: mineDo, mineRest, teach: teachDo, forget, forgetNow: (c, o) => (o.sure ? forgetNow(c) : no('Say “yes” first')), mylist: () => ok('Opened your commands', { builder: 'list' }) });
+// The builder's "Run all": the steps as they stand, saved or not.
+const runSteps = (name, steps) => submit(null, { text: `${name || 'new command'} (trying ${steps.length} step${steps.length > 1 ? 's' : ''})`, cmds: [{ id: 'mine', name: name || 'new command', steps }] });
+
 const KEEPS = new Set(['pick', 'digit', 'yes', 'cancel', 'clear', 'click', 'run', 'scroll', 'nudge', 'wait']); // everything else puts the numbers away first
 function act(c, o = {}) { if (!DO[c.id]) return no('Not in this test'); return DO[c.id](c, o); }
 async function doOne(c, o) {
@@ -433,7 +465,15 @@ async function doOne(c, o) {
 // ---- One phrase ------------------------------------------------------------------------------------------------------------------------------
 let last = null, seq = 0, running = null; const queue = []; // { n, text, cmds, rest, finish }
 // heard: what speech recognition is most sure of, then its other guesses.
-function understand(heard) { const list = [].concat(heard).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4); for (let i = 0; i < list.length; i++) { const fix = P.correction(list[i]), cmds = fix ? fix.cmds : P.parse(list[i]); if (cmds) return { text: list[i], cmds, rest: list.slice(i + 1), fix: fix && fix.how }; } return { text: list[0] || '', cmds: null, rest: [] }; }
+// Your own commands come first: the exact name of one of them, said on its own, runs it.
+function own(s) {
+  const c = mine.find(s); if (c) return [{ id: 'mine', name: c.name }];
+  const t = mine.teach(s); if (t) return [{ id: 'teach', ...t }];
+  const m = mine.norm(s).match(/^(?:delete|remove|forget) (?:the |my )?command (.+)$/); if (m) return [{ id: 'forget', name: m[1] }];
+  if (/^(?:show|open|list) (?:me )?(?:my|your) (?:own )?commands$/.test(mine.norm(s))) return [{ id: 'mylist' }];
+  return null;
+}
+function understand(heard) { const list = [].concat(heard).map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4); for (let i = 0; i < list.length; i++) { const cmds = own(list[i]); if (cmds) return { text: list[i], cmds, rest: [] }; } for (let i = 0; i < list.length; i++) { const fix = P.correction(list[i]), cmds = fix ? fix.cmds : P.parse(list[i]); if (cmds) return { text: list[i], cmds, rest: list.slice(i + 1), fix: fix && fix.how }; } return { text: list[0] || '', cmds: null, rest: [] }; }
 // The window shows what is running and what is waiting. Anyone listening hears about every change.
 const watchers = new Set();
 const lineUp = () => ({ running: running ? { n: running.n, text: running.text } : null, waiting: queue.map((j) => ({ n: j.n, text: j.text })) });
@@ -447,8 +487,9 @@ const drop = (job, why) => job.finish({ matched: true, id: job.cmds.map((c) => c
 const emptyQueue = (why) => { const n = queue.length; for (const j of queue.splice(0)) drop(j, why); if (n) changed(); return n; };
 // Takes a phrase at any time, also while something is running. Returns at once:
 // { n, text, waiting } and done, a promise for the result. Commands run one by one in the order they were said.
-function submit(heard) {
-  const { text, cmds, rest, fix } = understand(heard), n = ++seq, id = cmds && cmds.map((c) => c.id).join('+'), busy = () => !!running || queue.length > 0;
+// pre: { text, cmds } already worked out (the builder's "Run all"), instead of what was heard.
+function submit(heard, pre) {
+  const { text, cmds, rest, fix } = pre ? { rest: [], ...pre } : understand(heard), n = ++seq, id = cmds && cmds.map((c) => c.id).join('+'), busy = () => !!running || queue.length > 0;
   const now = (r) => { if (r.message) say(r.message); return { n, text, waiting: 0, done: Promise.resolve({ matched: true, id, text, ok: true, ms: 0, ...r }) }; };
   if (!cmds) { if (!busy()) say(`${text}\x1dNot a command, did nothing\x1d`); return { n, text, waiting: 0, done: Promise.resolve({ matched: false, id, text, ok: false, message: 'No command, did nothing', ms: 0 }) }; }
   // These never wait in line.
@@ -493,4 +534,4 @@ async function pushToTalk(key) { // key: one of TALK_KEYS, or 'off'
 const onKey = (f) => helper.onKey(f);
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
 function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
-module.exports = { init, stop, handle, submit, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };
+module.exports = { init, stop, handle, submit, runSteps, mine, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };
