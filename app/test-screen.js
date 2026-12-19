@@ -40,6 +40,8 @@ function scene({ proc = 'chrome', title = 'Lofi beats - YouTube', els = [], show
 const PLAYER = { type: 'Group', name: 'YouTube Video Player', x: 40, y: 120, w: 820, h: 460 };
 const CC = { type: 'Button', name: 'Subtitles/closed captions', x: 700, y: 540, w: 40, h: 36 };
 const SEARCH = { type: 'Edit', name: 'Search', x: 300, y: 60, w: 400, h: 36, flags: 'v' };
+// Parses a phrase and does it on a pretend screen: { r: the last result, did: what was pressed, clicked or typed }.
+// System commands ("run ..." in test.js) are NOT pretend here: replace reg.run first, as "Said back first" below does.
 const run = async (said, sc) => { helper.ask = sc.ask; const c = P.parse(said); const r = []; for (const x of c) r.push(await A.DO[x.id](x)); return { r: r[r.length - 1], did: sc.did }; };
 
 (async () => {

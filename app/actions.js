@@ -1,5 +1,7 @@
 // Carries out what parse.js understood. Finds the target, does the one action, says what it did.
 // It never checks the result afterwards: the person is watching the screen.
+// The way in is submit() near the end: queue -> runJob -> doOne -> act -> DO[id]. DO, under "Each action", lists every action.
+// docs/actions.md has an index of the sections and functions.
 const os = require('os'), { spawn } = require('child_process');
 const registry = require('../lib/commands');
 const { comboToVks } = require('../lib/win');
@@ -15,13 +17,15 @@ const ROW = (rows, k) => rows.find((r) => r[0] === k);
 const line = (l) => l.split('\x1d').map((p, i) => i === 2 ? p : p.replace(/\s+/g, ' ').trim().slice(0, 110)).join('\x1d');
 const say = (m) => ask('say', String(m).split('\n').map(line).filter((l) => l.replace(/\x1d/g, '')).slice(0, 9).join('\x1f')).catch(() => {});
 
-// Commands from the main app that voice may run. Shutdown, restart and deleting files are not here.
+// System commands from lib/commands that voice may run. Any other id is refused.
 const ALLOWED = new Set(['set_volume', 'set_brightness', 'get_brightness', 'get_volume', 'mute', 'unmute', 'mute_toggle', 'lock_screen', 'save_screenshot', 'now_playing', 'get_date_time', 'get_battery', 'set_bluetooth', 'set_wifi', 'set_dark_mode', 'open_app', 'open_url', 'list_installed_apps',
   'set_do_not_disturb', 'keep_awake', 'stop_keep_awake', 'set_battery_saver', 'set_power_plan', 'mute_mic', 'unmute_mic', 'set_audio_output', 'list_audio_devices', 'open_settings_page', 'turn_off_display', 'lock_and_screen_off', 'cancel_shutdown',
   'disk_space', 'memory_usage', 'cpu_usage', 'top_processes', 'uptime', 'network_status', 'public_ip', 'system_summary', 'temperatures', 'battery_health', 'start_screen_recording', 'stop_screen_recording',
   // These change or delete something, so Windows does them only after a spoken "yes" (see confirm below).
   'shutdown', 'restart', 'sleep', 'hibernate', 'sign_out', 'empty_recycle_bin', 'clear_temp_files']);
+// System commands that are only a Windows shortcut, so they press keys and need no entry in ALLOWED.
 const SHORTCUT = { show_desktop: 'win+d', restore_minimized: 'win+shift+m', snap_left: 'win+left', snap_right: 'win+right', move_window_next_monitor: 'win+shift+right', new_virtual_desktop: 'win+ctrl+d', next_virtual_desktop: 'win+ctrl+right', previous_virtual_desktop: 'win+ctrl+left', close_virtual_desktop: 'win+ctrl+f4' };
+// Runs one system command. sure: the person already said "yes". Without it, a tier 3 command only asks.
 async function run(id, args, sure) {
   if (!ALLOWED.has(id)) return no('Not allowed in this test');
   let r = await registry.run(id, args || {}, { source: 'voice-test' });
@@ -99,6 +103,7 @@ function elements(rows) {
   const els = rows.filter((r) => r[0] === 'el').map((r) => { const w = by.get(r[2]) || {}; return { id: r[1], kind: w.kind, proc: w.proc, type: r[3], x: +r[4], y: +r[5], w: +r[6], h: +r[7], cx: +r[8], cy: +r[9], flags: r[10].includes('e') ? r[10] : r[10] + 'd', name: r[11] || '', alt: r[12] || '', aid: r[13] || '' }; });
   return { wins, els };
 }
+// One look at the screen. ui() reads the windows' own elements (quick), all() adds words and icons from the picture (slow).
 class View {
   constructor(mode) { this.mode = mode || 'front'; }
   async ui() { // popups and browsers can still be filling in, so a nearly empty first answer gets a second look
@@ -401,6 +406,8 @@ const COOKIES = { true: ['Accept all', 'Accept all cookies', 'Accept cookies', '
 // ---- Each action --------------------------------------------------------------------------------------------------------------------------
 const held = new Set();
 async function play(c, o) { const T = c.target; const v = new View(); const on = await v.find(T.text && T.nth === undefined && !T.rel ? { text: 'play ' + T.text, full: 'play ' + T.full } : T, false); if (on.sure && on.items.length === 1) return clicker({})(on.items[0]); return locate(T, clicker({}), o); }
+// Command id (from parse.js) -> the function that does it. c is the command, o what the runner knows (o.sure: "yes" was said).
+// Each returns ok(...) or no(...). Several to a line, so search for the id, like "scrollto:".
 const DO = {
   key: shortcut, keytype: keyType, shell, timer, calc, stamp, confirm: (c) => confirmStep(c.ask, c.then), digit: (c) => (showing() && c.times === 1 ? DO.pick({ n: c.n }) : keys(String(c.n), c.times)),
   click: (c, o) => { if (c.strict) return locate(c.target, clicker(c), { ...o, quick: true, exact: true }); const also = c.also || c.else; return locate(c.target, clicker(c), { ...o, exact: c.target.exact, quick: c.target.exact, else: also ? () => (c.also ? locate(c.also, clicker(c), o) : act(c.else, o)) : null }); },
