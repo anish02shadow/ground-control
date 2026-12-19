@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/anish02shadow/ground-control)](https://github.com/anish02shadow/ground-control/releases/latest)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-Control Windows with your voice with your voice. No AI, no account, no subscription.
+Control Windows with your voice. No AI, no account, no subscription.
 
 Say "show numbers" and every button, link and field on screen gets an orange number. Say the number and it's clicked.
 Say "open Notepad", "scroll down a bit", "type hello world" or "volume 30" and it happens. Ground Control matches what
@@ -103,6 +103,10 @@ The gear at the top has:
 - **It asks first.** Shutting down, restarting, emptying the Recycle Bin, deleting for good and risky terminal commands
   wait for a spoken "yes". Anything else cancels them.
 - **Only its own window can send commands.** Other websites and programs can't.
+
+**Optional local speech.** Under the gear you can swap the browser's speech service for Whisper running on your own
+PC ([setup](docs/LOCAL-WHISPER.md)). Whisper is an AI model, used only to turn speech into words; commands are still
+matched by plain rules. It is off unless you install and pick it.
 
 ## If something isn't working
 

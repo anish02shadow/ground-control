@@ -7,7 +7,9 @@ const registry = require('../lib/commands');
 const { comboToVks } = require('../lib/win');
 const helper = require('./helper'), detect = require('./detect'), R = require('./resolve'), P = require('./parse'), mine = require('./mine');
 const { SITES, FOLDERS, MARKS } = require('./words');
-const ask = (...a) => helper.ask(...a), { norm, squash, mid, CLICKABLE } = R; // looked up on every call, so the tests can put a pretend screen behind it
+let activity = null;
+const setActivity = (f) => { activity = f; };
+const ask = (...a) => { if (activity) activity(a[0], a.slice(1)); return helper.ask(...a); }, { norm, squash, mid, CLICKABLE } = R; // looked up on every call, so the tests can put a pretend screen behind it
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let halt = false; // "stop": ends the running command at its next step
 const nap = async (ms) => { for (let end = Date.now() + ms; !halt && Date.now() < end;) await sleep(Math.min(60, Math.max(1, end - Date.now()))); };
@@ -15,7 +17,8 @@ const ok = (message, more) => ({ ok: true, message, ...more }), no = (message, m
 const ROW = (rows, k) => rows.find((r) => r[0] === k);
 // The caption on screen. A line is plain text, or what was heard and what happened as "said \x1d result \x1d ok|bad", which the helper draws in two colours.
 const line = (l) => l.split('\x1d').map((p, i) => i === 2 ? p : p.replace(/\s+/g, ' ').trim().slice(0, 110)).join('\x1d');
-const say = (m) => ask('say', String(m).split('\n').map(line).filter((l) => l.replace(/\x1d/g, '')).slice(0, 9).join('\x1f')).catch(() => {});
+const say = (m) => process.env.NOODLE_EMBEDDED === '1' ? Promise.resolve() :
+  ask('say', String(m).split('\n').map(line).filter((l) => l.replace(/\x1d/g, '')).slice(0, 9).join('\x1f')).catch(() => {});
 
 // System commands from lib/commands that voice may run. Any other id is refused.
 const ALLOWED = new Set(['set_volume', 'set_brightness', 'get_brightness', 'get_volume', 'mute', 'unmute', 'mute_toggle', 'lock_screen', 'save_screenshot', 'now_playing', 'get_date_time', 'get_battery', 'set_bluetooth', 'set_wifi', 'set_dark_mode', 'open_app', 'open_url', 'list_installed_apps',
@@ -541,4 +544,4 @@ async function pushToTalk(key) { // key: one of TALK_KEYS, or 'off'
 const onKey = (f) => helper.onKey(f);
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
 function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
-module.exports = { init, stop, handle, submit, runSteps, mine, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest };
+module.exports = { init, stop, handle, submit, runSteps, mine, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest, installed: () => apps.slice(), setActivity };

@@ -167,3 +167,11 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] "set a timer for 1 minute": after a minute it says "Time's up" and beeps.
 - [ ] "remind me in 2 minutes to stretch", "how much time is left on the timer", "cancel the timer".
 - [ ] "what's 15 percent of 80" says 12. "what is 1250 divided by 4" says 312.5.
+
+## Speech engine and the package
+
+- Gear, Speech engine: with Local Whisper and with whisper.cpp Base installed, say "open Notepad", then switch back to
+  Browser speech. Pick another microphone while listening.
+- Without them installed, both entries are greyed out.
+- From a program that uses `index.js`: start it, run "open Notepad" and close it. No Ground Control window or caption shows,
+  and no helper stays running afterwards.
