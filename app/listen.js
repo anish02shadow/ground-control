@@ -15,7 +15,7 @@
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.GroundListen = make(); })(typeof self !== 'undefined' ? self : this, function () {
   const TIMES = { STUCK_MS: 3000, LONG_MS: 15000, KILL_MS: 1500, START_MS: 4000, GAP_MS: 1000 };
   const nop = () => {};
-  // o: { Recognition, lang, onStart, onSound, onInterim(text), onFinal(alternatives), onReset(), onError(kind), clock, times }
+  // o: { Recognition, lang, track() (a microphone's audio track to hear, or null for the default one), onStart, onSound, onInterim(text), onFinal(alternatives), onReset(), onError(kind), clock, times }
   // onError kinds: 'blocked' (the microphone isn't allowed; it stops), 'network', 'mic' (no microphone to listen to).
   function create(o) {
     const T = { ...TIMES, ...(o.times || {}) };
@@ -99,7 +99,8 @@
       // Once the microphone has worked, a start that doesn't begin is tried again. Not before: the first start may be
       // waiting for the person to allow the microphone.
       if (everStarted) later('wait', T.START_MS, () => { if (rec === r && want) begin(); });
-      try { r.start(); } catch { /* the check above builds another */ }
+      const tr = o.track && o.track();
+      try { if (tr) r.start(tr); else r.start(); } catch { if (tr) try { r.start(); } catch { /* the check above builds another */ } } // older browsers: the default microphone
     }
 
     return {

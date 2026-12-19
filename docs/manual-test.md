@@ -9,7 +9,7 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] First start: "Get going" shows 3 steps. Allowing the microphone ticks the first; pressing Start and clicking into any app ticks the second; "show numbers" then a number ticks the third. Once all three are ticked the list goes away and stays away.
 - [ ] While you speak, your words appear in the orange card as you say them (still-changing words in grey), and the little bars move with your voice.
 - [ ] Say a word and stop halfway, or say "take" with a fan or music in the background. If the grey word stays, it clears within about 5 seconds, and the next thing you say (like "scroll down") shows and runs. Keep it listening for 10 minutes with some pauses: new words still come through.
-- [ ] With Gear > Talking > Always listening: the pill at the top says Off, Listening or Paused, matching what it does. "stop listening" pauses it; "start listening" carries on.
+- [ ] The pill at the top says Off, Listening or Paused, matching what it does. "stop listening" pauses it; "start listening" carries on.
 - [ ] Click into Notepad, then into Chrome: the line under the card says "Talking to Notepad", then "Talking to Google Chrome · <page>" within about two seconds. Clicking the Ground Control window itself does not change it.
 - [ ] Say "click File then click Save as" and straight after "type hello": the first shows under **Now** with a spinner, the second waits with a number and a ×. Press the ×: it moves to Done as "Cancelled" and is never typed.
 - [ ] In a window with an Archive button, say "click Archieve": Done shows "Did you mean "Archive"?" with a **Click "Archive"** button. Press it: Archive is clicked.
@@ -20,16 +20,16 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] Say ten or more things: the Done list scrolls, nothing overlaps.
 - [ ] The caption at the bottom of the screen is charcoal with an orange edge, fits its words and sits in the middle. With two screens, it shows on the screen of the app you're using. Number tags are orange with white numbers.
 
-## Push-to-talk
+## Push-to-talk and the microphone
 
-- [ ] Press Start listening: the pill says "Hold Right Ctrl" and nothing is heard while you talk without holding it.
-- [ ] Click into Notepad. Hold Right Ctrl: within a moment the caption at the bottom of the screen says "Listening… let go to run it". Say "type hello", let go: hello is typed once, and nothing is typed while the key is still down.
+- [ ] Open Ground Control: it asks for the microphone straight away. The pill says "Off · hold Right Ctrl" and the card says "Or hold Right Ctrl anytime".
+- [ ] Without pressing Start, click into Notepad. Hold Right Ctrl: the caption at the bottom of the screen says "Listening… let go to run it". Say "type hello", let go: hello is typed once, and nothing is typed while the key is still down.
 - [ ] Hold Right Ctrl, say "volume 30" and let go straight away, mid-word if you can: it still runs.
 - [ ] Hold Right Ctrl and press C (copy): no caption stays up and nothing runs.
-- [ ] Turn on the TV or play a YouTube video with talking while not holding the key: nothing happens.
-- [ ] Say "press control s" while holding Right Ctrl: the file saves once, and the Ctrl key isn't left stuck afterwards.
-- [ ] Gear > Key to hold > Caps Lock: hold Caps Lock and speak. Capitals don't switch on. Stop listening: Caps Lock works normally again.
-- [ ] Gear > Talking > Always listening: it listens without a key, like before. Switch back: the key works again.
+- [ ] Play a YouTube video with talking while not holding the key and not started: nothing happens.
+- [ ] Press Start listening: it listens all the time as before, and holding Right Ctrl changes nothing.
+- [ ] Gear > Hold to talk > Caps Lock: hold Caps Lock and speak. Capitals don't switch on. Set it to Off: Caps Lock works normally again and holding it does nothing.
+- [ ] Plug in a headset. The microphone list under the card shows it (also in the gear). Pick it, then speak into the headset with the laptop's own mic covered: it hears you, with Start and with the key. Unplug it: it says it's using the Windows default and still hears you.
 - [ ] "show numbers" with the key, let go, then hold again and say a number: it clicks.
 
 ## YouTube in Chrome or Edge (start a video, then leave the mouse outside the video)

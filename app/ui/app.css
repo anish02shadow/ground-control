@@ -133,6 +133,14 @@ body.on .hero { grid-template-areas: "mic copy" "foot foot"; }
 body.on .copy { align-self: center; }
 body.on .foot { margin-top: 14px; }
 
+/* Push-to-talk under "Start listening", and the microphone picker under the card */
+.alt { font-size: 12.5px; color: var(--mut); margin-top: 4px; }
+.alt kbd { margin: 0 2px; }
+body.on .alt { display: none; }
+.microw { margin: 12px 18px 0; flex: none; display: flex; align-items: center; gap: 8px; color: var(--mut); }
+.microw svg { width: 16px; height: 16px; flex: none; }
+.microw select { flex: 1; min-width: 0; height: 34px; }
+
 /* ---- Which window it is talking to -------------------------------------------------------------------- */
 .tgt { margin: 12px 18px 0; flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13px; color: var(--mut); min-width: 0; }
 .tgt .ap { width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center; background: var(--line-2); color: var(--mut); font-size: 12px; font-weight: 700; }

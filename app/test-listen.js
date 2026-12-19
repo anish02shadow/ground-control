@@ -16,7 +16,7 @@ function Rig(o = {}) {
   const made = [], opt = { stopEnds: true, starts: true, ...o };
   class Rec {
     constructor() { made.push(this); this.results = []; this.calls = []; }
-    start() { this.calls.push('start'); if (opt.starts) this.onstart && this.onstart(); }
+    start(t) { this.calls.push(t ? 'start ' + t : 'start'); if (opt.starts) this.onstart && this.onstart(); }
     stop() { this.calls.push('stop'); if (!opt.stopEnds) return; const last = this.results[this.results.length - 1]; if (last && !last.isFinal) { last.isFinal = true; this.emit(this.results.length - 1); } this.onend && this.onend(); }
     abort() { this.calls.push('abort'); this.onend && this.onend(); }
     emit(from) { this.onresult && this.onresult({ resultIndex: from, results: this.results }); }
@@ -24,7 +24,7 @@ function Rig(o = {}) {
     end() { this.onend && this.onend(); }
   }
   const clock = Clock(), got = [];
-  const ear = create({ Recognition: Rec, lang: 'en-IN', clock, onStart: () => got.push('start'), onInterim: (t) => got.push('~' + t), onFinal: (a) => got.push('=' + a[0]), onReset: () => got.push('reset'), onError: (k) => got.push('!' + k) });
+  const ear = create({ Recognition: Rec, lang: 'en-IN', clock, track: () => opt.track || null, onStart: () => got.push('start'), onInterim: (t) => got.push('~' + t), onFinal: (a) => got.push('=' + a[0]), onReset: () => got.push('reset'), onError: (k) => got.push('!' + k) });
   return { made, clock, got, ear, opt, cur: () => made[made.length - 1] };
 }
 
@@ -108,6 +108,11 @@ function Rig(o = {}) {
 }
 { // push-to-talk: let go before the recognizer even began
   const r = Rig({ starts: false }); r.ear.start(); r.ear.finish(); r.clock.tick(5000); eq([r.got.length, r.made.length], [0, 1], 'nothing sent, nothing restarted');
+}
+
+{ // a picked microphone: every recognizer hears its track
+  const r = Rig({ track: 'headset' }); r.ear.start(); r.cur().say('take'); r.clock.tick(4000);
+  eq([r.made[0].calls[0], r.made[1].calls[0]], ['start headset', 'start headset'], 'the picked microphone is used, also after a restart');
 }
 
 console.log(`${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);
