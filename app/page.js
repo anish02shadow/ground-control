@@ -1,7 +1,29 @@
 const $ = (id) => document.getElementById(id), token = document.querySelector('meta[name=token]').content;
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const H = { 'x-voice-token': token };
-let on = false, paused = false;
+let on = false, paused = false, activeEngine = 'browser';
+const engine = () => $('engine').value;
+const localEngine = (v) => v === 'whisper' || v === 'cpp';
+let localCalls = Promise.resolve();
+async function whisperCall(enabled) {
+  const body = JSON.stringify({ enabled, device: Number($('whisperMic').value), engine: activeEngine });
+  const call = localCalls.then(async () => {
+    const r = await fetch('/whisper', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body });
+    if (!r.ok) throw new Error('Local Whisper is unavailable. Check the local installation.');
+  });
+  localCalls = call.catch(() => {}); return call;
+}
+async function whisperDevices() {
+  try {
+    const r = await fetch('/whisper', { headers: H }), data = await r.json();
+    if (!r.ok) throw new Error();
+    $('engine').querySelector('[value="whisper"]').disabled = !data.available;
+    $('engine').querySelector('[value="cpp"]').disabled = !data.cppAvailable;
+    const selected = $('whisperMic').value;
+    $('whisperMic').replaceChildren(...data.devices.map((d) => { const o = el('option', '', d.name); o.value = d.id; return o; }));
+    if ([...$('whisperMic').options].some((o) => o.value === selected)) $('whisperMic').value = selected;
+  } catch { $('engine').querySelector('[value="whisper"]').disabled = true; $('engine').querySelector('[value="cpp"]').disabled = true; }
+}
 // Push-to-talk, on top of Start listening: hold a key at any time, say one thing, and let go. 'off' turns it off.
 const KEYS = { rctrl: 'Right Ctrl', rshift: 'Right Shift', capslock: 'Caps Lock', f8: 'F8', f9: 'F9', scroll: 'Scroll Lock', pause: 'Pause' };
 const pttKey = () => (localStorage.pttKey === 'off' || KEYS[localStorage.pttKey] ? localStorage.pttKey : 'rctrl'), keyName = () => KEYS[pttKey()] || '';
@@ -85,7 +107,7 @@ function talkLabels() {
   $('alt').hidden = !keyName(); $('altKey').textContent = keyName();
   if (!on) state(idleHint(), keyName() ? 'ready' : 'off');
 }
-$('pttKey').onchange = () => { localStorage.pttKey = $('pttKey').value; if (held) key('cancel'); arm(pttKey()); talkLabels(); };
+$('pttKey').onchange = () => { localStorage.pttKey = $('pttKey').value; if (held) key('cancel'); arm(localEngine(engine()) ? 'off' : pttKey()); talkLabels(); };
 const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
 $('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
 $('settings').onclick = (e) => e.stopPropagation();
@@ -222,6 +244,12 @@ function done(r) {
 function finished(r) {
   if (r.type === 'queue') return lineUp(r);
   if (r.type === 'ptt') return key(r.state);
+  if (r.type === 'whisper-text') { if (on && localEngine(activeEngine)) { live(r.text, true); heard([r.text]); } return; }
+  if (r.type === 'whisper-status') { if (on && localEngine(activeEngine)) {
+    if (r.status === 'unavailable') stop('Local Whisper could not start. Check the selected microphone and installation.', 'error');
+    else state(r.status === 'ready' ? 'Local Whisper is listening' : 'Starting local Whisper…', 'listening');
+  } return; }
+  if (r.type === 'whisper-level') { if (on && localEngine(activeEngine)) [...$('meter').children].forEach((b, i) => { b.style.height = `${4 + Math.round(r.level * 18 * ((i * 7 % 11) / 10) / 100)}px`; }); return; }
   done(r); if (window.GroundMine) GroundMine.result(r); // the command builder hears every result too
   if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state(hint(), 'listening'); }
 }
@@ -233,7 +261,7 @@ let line = Promise.resolve();
 function send(said) {
   const list = [].concat(said);
   line = line.then(async () => {
-    try { await (await fetch('/say', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ text: list }) })).json(); }
+    try { await (await fetch('/say', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ text: list, source: activeEngine }) })).json(); }
     catch { done({ matched: true, ok: false, text: list[0], message: 'Ground Control is not running. Start it again, then try once more.', ms: 0 }); }
   });
 }
@@ -261,7 +289,7 @@ const ear = SR && GroundListen.create({
     else if (kind === 'mic') state('No microphone found. Plug one in or pick it in Windows sound settings. Trying again…', 'error');
   },
 });
-if (!ear) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
+if (!ear) state('Browser speech is unavailable. Select local Whisper in Settings.', 'error');
 // ---- The microphone: Windows' default, or one picked in the window ----------------------------------------------------
 // Speech recognition hears the picked microphone through its own audio track (Chrome and Edge 135 and newer). Kept open
 // only while it listens. If the picked one is unplugged, it uses the Windows default and says so.
@@ -289,7 +317,7 @@ navigator.mediaDevices?.addEventListener?.('devicechange', () => mics());
 // Control presses. While Start listening is on, it is already listening, so the key does nothing.
 const arm = (k) => fetch('/ptt', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((r) => { if (!r.ok) state(r.message, 'error'); }).catch(() => {});
 async function key(s) {
-  if (on || !ear || !keyName()) return;
+  if (on || localEngine(engine()) || !ear || !keyName()) return;
   if (s === 'down') {
     if (held) return; held = true; kept = []; paused = false; clearTimeout(cool);
     document.body.classList.add('on'); live(''); state(hint(), 'hearing');
@@ -302,14 +330,20 @@ async function key(s) {
   }
 }
 function stop(msg, mic_) {
-  on = false; held = false; kept = []; clearTimeout(holdT); ear.stop(); closeMic(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
+  on = false; held = false; kept = []; clearTimeout(holdT); ear?.stop(); if (localEngine(activeEngine)) whisperCall(false).catch(() => {}); closeMic(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
   label('Start listening'); $('go').setAttribute('aria-pressed', 'false');
   state(msg || idleHint(), mic_ || (keyName() ? 'ready' : 'off')); talkingTo(null);
 }
 async function go() {
+  activeEngine = engine();
   quiet(); on = true; paused = false; held = false; kept = []; clearTimeout(cool); document.body.classList.add('on');
   label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state(hint(), 'listening'); live('');
   watchFront(); talkingTo(null);
+  if (localEngine(activeEngine)) {
+    try { state('Starting local Whisper…', 'listening'); await whisperCall(true); }
+    catch (e) { stop(e.message, 'error'); } return;
+  }
+  if (!ear) return stop('Browser speech is unavailable.', 'error');
   await openMic(); if (on) { ear.start($('lang').value); levels(); } // the microphone stays open between phrases
 }
 // The key works without pressing Start, so the microphone is asked for when the window opens, while it is in front,
@@ -319,6 +353,11 @@ async function go() {
   mics();
 })();
 $('go').onclick = () => (on ? stop() : go());
-$('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) go(); };
-arm(pttKey()); talkLabels(); // watches the key from the moment the window opens
+$('engine').value = localStorage.engine || 'browser';
+function engineLabels() { $('whisperMicRow').hidden = !localEngine(engine()); $('mic').parentElement.hidden = localEngine(engine()); $('micGear').disabled = localEngine(engine()); }
+$('engine').onchange = () => { const was = on; if (was) stop(); localStorage.engine = engine(); engineLabels(); arm(localEngine(engine()) ? 'off' : pttKey()); if (was) go(); };
+$('whisperMic').onchange = () => { if (on && localEngine(activeEngine)) { stop(); setTimeout(go, 800); } };
+engineLabels(); whisperDevices();
+$('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) { stop(); setTimeout(go, 800); } };
+arm(localEngine(engine()) ? 'off' : pttKey()); talkLabels(); // watches the key from the moment the window opens
 $('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };

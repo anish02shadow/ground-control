@@ -37,6 +37,8 @@ Open the recipe first. Open a guide only if the recipe isn't enough.
 | Your own commands: saving, names, "when I say" | `app/mine.js` | `app/test-mine.js` |
 | Your own commands: the builder screen | `app/mine-ui.js` | by hand |
 | Listening stops or gets stuck | `app/listen.js` | `app/test-listen.js` |
+| Local speech (Whisper, Windows speech) | `app/whisper.js`, `app/native-speech.js` | `app/whisper.test.js` |
+| Use Ground Control from another program | `index.js` ([package API](docs/NOODLE-PACKAGE.md)) | `app/test-helper.js` |
 | The download, the icon, a release | `packaging/` | [guide](docs/releases.md) |
 
 Guides: [parser](docs/parser.md), [actions](docs/actions.md), [helper](docs/helper.md) ·
@@ -59,7 +61,9 @@ node -p "JSON.stringify(require('./app/parse').parse('volume 30'))"    # what a 
    Never call `lib/commands` handlers from a script either: they really shut down, mute or delete.
 2. **Anything that can't be undone asks for a spoken "yes" first** (shut down, delete for good, risky terminal commands).
    Never remove, skip or weaken that. New ones need it too: see "Asking for yes" in [docs/actions.md](docs/actions.md).
-3. **No AI model, no cloud service.** Nothing leaves the computer. The server stays on `127.0.0.1`.
+3. **No AI in deciding what to do, no cloud service of our own.** Commands are matched by plain rules. The one exception is
+   optional local speech-to-text (Whisper, off unless installed and picked), which only turns speech into words
+   ([local speech](docs/LOCAL-WHISPER.md)). The server stays on `127.0.0.1`.
 4. **Every server route that does or tells something checks `x-voice-token`.** Files reach the browser only through the
    `FILES` list in `app/server.js`. Never serve a path taken from the request.
 5. **No new npm packages** unless the task says so.

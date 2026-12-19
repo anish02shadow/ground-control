@@ -17,8 +17,11 @@ function build() {
     ...['Foundation', 'Media', 'Graphics', 'Globalization', 'Storage'].map((m) => path.join(meta, `Windows.${m}.winmd`))];
   return new Promise((ok, no) => execFile(path.join(net, 'csc.exe'), ['/nologo', '/optimize', '/target:exe', '/platform:x64', `/out:${exe}`, ...refs.map((r) => '/r:' + r), path.join(__dirname, 'helper.cs')], { windowsHide: true }, (e, out) => (e ? no(new Error('Could not build the helper: ' + out)) : ok(exe))));
 }
-async function start() {
-  const exe = await build(); const p = (proc = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })); buf = '';
+// Only one helper: everyone who asks while it starts waits for the same one.
+let starting = null, stopped = 0;
+function start() { if (proc) return Promise.resolve(); return starting || (starting = launch().finally(() => { starting = null; })); }
+async function launch() {
+  const era = stopped, exe = await build(); if (era !== stopped) throw new Error('The helper stopped.'); const p = (proc = spawn(exe, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })); buf = '';
   p.on('exit', () => {
     if (proc === p) proc = null; for (const q of wait.values()) { clearTimeout(q.t); q.no(new Error('The helper stopped.')); } wait.clear();
     if (talk) { for (const f of keyWatchers) f('cancel'); setTimeout(() => { if (!proc && talk) ask('ptt', talk.vk, talk.swallow ? 1 : 0).catch(() => {}); }, 1000).unref(); } // keeps watching the key
@@ -41,7 +44,7 @@ async function ask(cmd, ...args) {
     proc.stdin.write([id, cmd, ...args.map((a) => String(a).replace(/[\t\r\n]+/g, ' '))].join('\t') + '\n');
   });
 }
-function stop() { talk = null; if (proc) { const p = proc; proc = null; p.stdin.end(); setTimeout(() => p.kill(), 500).unref(); } }
+function stop() { stopped++; talk = null; if (proc) { const p = proc; proc = null; p.stdin.end(); setTimeout(() => p.kill(), 500).unref(); } }
 // Push-to-talk. key: { vk, swallow } or null to stop watching. f(state) hears 'down', 'up' and 'cancel'.
 async function watchKey(key) { talk = key; if (key || proc) await ask('ptt', key ? key.vk : 0, key && key.swallow ? 1 : 0); }
 function onKey(f) { keyWatchers.add(f); return () => keyWatchers.delete(f); }

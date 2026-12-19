@@ -339,6 +339,14 @@ static class P {
 
   // ---- Whatever is playing (Windows' own media controls: browsers, Spotify, players) ----
   static T Wait<T>(global::Windows.Foundation.IAsyncOperation<T> t) { for (int i = 0; t.Status == global::Windows.Foundation.AsyncStatus.Started && i < 600; i++) Thread.Sleep(5); return t.GetResults(); }
+  // Only app identity and playback state are exposed to embedded clients.
+  static void MediaSessions(StringBuilder o) {
+    var all = Wait(Smtc.GlobalSystemMediaTransportControlsSessionManager.RequestAsync()).GetSessions();
+    foreach (var s in all) {
+      var id = System.Text.RegularExpressions.Regex.Replace(s.SourceAppUserModelId ?? "", "[\\t\\r\\n]", " ");
+      o.Append("session\t" + id + "\t" + s.GetPlaybackInfo().PlaybackStatus + "\n");
+    }
+  }
   static void Playing(string[] a, StringBuilder o) { // media play|pause|toggle|next|prev|seek <s>|status [front process]
     var all = Wait(Smtc.GlobalSystemMediaTransportControlsSessionManager.RequestAsync()).GetSessions(); string proc = a.Length > 2 ? a[2].ToLower() : "", title = a.Length > 3 ? a[3].ToLower() : ""; Smtc.GlobalSystemMediaTransportControlsSession s = null; int best = -1; bool mine = false;
     foreach (var x in all) { // the one in the front window if its name is in the window title, else whichever is playing
@@ -451,6 +459,7 @@ static class P {
       case "into": { var p = El(a[0]).Patterns.ScrollItem.PatternOrDefault; if (p == null) o.Append("error\tnot scrollable\n"); else p.ScrollIntoView(); break; }
       case "select": o.Append("found\t" + (Select(a[0]) ? 1 : 0) + "\n"); break;
       case "media": Playing(a, o); break;
+      case "media-sessions": MediaSessions(o); break;
       case "say": Say(a[0]); break;
       case "ptt": TalkKey(a, o); break;
       case "marks": Marks(a.Length > 0 ? a[0] : ""); break;
