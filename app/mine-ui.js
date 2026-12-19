@@ -33,9 +33,11 @@
 
   // ---- The chips on the main window -------------------------------------------------------------------------------
   function chips() {
-    $('mineSec').hidden = !cmds.length;
+    // Always on the main window, so the first command is one click away too.
+    $('mineSec').hidden = false;
+    $('mineHint').textContent = cmds.length ? 'Say one to run it' : 'Many steps, one phrase';
     $('mineChips').replaceChildren(...cmds.map((c) => { const b = btn('', 'mc', () => send(c.name), `Run ${c.name}`); const ts = el('span', 'mt'); ts.append(...c.steps.slice(0, 3).map((s) => tile(s, 'tl xs'))); b.append(ts, el('span', '', c.name)); return b; }),
-      btn('+', 'mc add', () => build(), 'New command'));
+      cmds.length ? btn('+', 'mc add', () => build(), 'New command') : btn('+  New command', 'mc add first', () => build()));
   }
   async function refresh() { try { const j = await (await fetch('/mine', { headers: H })).json(); cmds = j.commands || []; where = j.where || ''; } catch {} chips(); if (mode === 'list') list(); }
 

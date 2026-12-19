@@ -82,8 +82,9 @@ body[data-mic="error"] .pill i { background: var(--or-ink); }
 .icon { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--mut); transition: color 120ms var(--ease), border-color 120ms var(--ease); }
 .icon svg { width: 17px; height: 17px; }
 .icon:hover, .icon[aria-expanded="true"] { color: var(--ink); border-color: var(--faint); }
-.menu { position: absolute; z-index: 5; top: 52px; right: 18px; width: 230px; display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 18px 40px -16px var(--shade); animation: arrive 180ms var(--ease); }
-.menu label { display: grid; gap: 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--mut); }
+.menu { position: absolute; z-index: 5; top: 52px; right: 18px; width: 230px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 18px 40px -16px var(--shade); animation: arrive 180ms var(--ease); }
+.menu label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--mut); } /* a long microphone name is cut short, not let out of the menu */
+.menu select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 select {
   appearance: none; height: 36px; padding: 0 30px 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238c8c91' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;
   font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink);
@@ -246,7 +247,7 @@ body[data-mic="error"] .state { color: #ff9450; }
 .hint kbd { background: var(--bg); color: var(--ink); border-color: var(--line); }
 .microw { padding: 0 10px 0 12px; height: 46px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--or-ink); }
 .microw:focus-within { border-color: var(--or); box-shadow: 0 0 0 3px rgba(255, 91, 20, .14); }
-.microw select { border: 0; background-color: transparent; height: 44px; padding-left: 2px; font-weight: 560; font-size: 13.5px; }
+.microw select { border: 0; outline: none; background-color: transparent; height: 44px; padding-left: 2px; font-weight: 560; font-size: 13.5px; text-overflow: ellipsis; } /* the row draws the focus ring */
 .ft button.or { color: var(--or-ink); font-weight: 600; }
 .ft button.or:hover { color: var(--or); }
 
@@ -263,6 +264,7 @@ body[data-mic="error"] .state { color: #ff9450; }
 .mc:hover { border-color: var(--or); }
 .mc .mt { display: flex; } .mc .mt .tl + .tl { margin-left: -5px; box-shadow: 0 0 0 1.5px var(--bg); }
 .mc.add { width: 36px; padding: 0; justify-content: center; background: var(--or); border-color: var(--or); color: #fff; font-size: 19px; }
+.mc.add.first { width: auto; padding: 0 16px; font-size: 13px; white-space: pre; }
 
 /* ---- Your commands: the list and the builder ------------------------------------------------------------------------ */
 body.mine .hero, body.mine .microw, body.mine .tgt, body.mine .feed, body.mine .cb { display: none; }
