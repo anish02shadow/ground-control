@@ -57,8 +57,15 @@ Teach it a name, and saying that name runs all its steps. Press **Your commands*
    is added. The **+** between two steps adds the next one there; drag a step to move it, × to remove it.
 4. **Run all** tries every step in order and ticks the ones that work. Then **Save**.
 
-Or say it in one go: "when I say start work, open Slack and open VS Code" opens the builder with those steps, ready to
-try. While it's open, "add that", "run all" and "save command" work too. "delete command start work" asks for "yes".
+Or build it all by voice:
+
+1. Say "when I say start work". The builder opens.
+2. Say each step, one at a time: "open Slack", "open VS Code". Each one runs, and is added if it works.
+3. Say "done" to save it.
+
+You can also start with the steps, "when I say start work, open Slack and open VS Code": they're added and run at once.
+While building, "remove last step", "call it focus time", "run all" and "discard command" work too. Later,
+"delete command start work" asks for "yes".
 
 The steps run one by one with the same rules as when you say them. A step that fails stops the rest, and the caption
 says which. Shutting down, emptying the Recycle Bin and risky terminal commands still wait for your "yes", then the

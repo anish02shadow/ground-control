@@ -447,7 +447,7 @@ async function runMine(name, steps, o = {}, depth = 0) {
 }
 function mineDo(c, o) { const m = c.steps ? c : mine.find(c.name); if (!m) return no(`You have no command called “${c.name}”`); return runMine(m.name, m.steps, o); }
 async function mineRest(c, o) { const r = await act(c.first, o); if (!r.ok || r.asked) return r; await nap(300); const rest = await runMine(c.name, c.steps, o); return rest.ok ? ok(`Done, and ran the other ${c.steps.length} step${c.steps.length > 1 ? 's' : ''}`, { steps: rest.steps }) : rest; }
-function teachDo(c) { return ok(c.steps.length ? `Opened “${c.name}” with ${c.steps.length} step${c.steps.length > 1 ? 's' : ''} to try` : `Opened “${c.name}”. Add its steps and try them`, { builder: { name: c.name, steps: c.steps } }); }
+function teachDo(c) { return ok(c.steps.length ? `“${c.name}”: trying its ${c.steps.length} step${c.steps.length > 1 ? 's' : ''}` : `“${c.name}”: say each step, then “done”`, { builder: { name: c.name, steps: c.steps } }); }
 function forget(c) { const m = mine.find(c.name); if (!m) return no(`You have no command called “${c.name}”`); return confirmStep(`delete your command “${m.name}”`, { id: 'forgetNow', name: m.name }); }
 function forgetNow(c) { const n = mine.remove(c.name); return n ? ok(`Deleted “${n}”`, { builder: 'changed' }) : no(`You have no command called “${c.name}”`); }
 Object.assign(DO, { mine: mineDo, mineRest, teach: teachDo, forget, forgetNow: (c, o) => (o.sure ? forgetNow(c) : no('Say “yes” first')), mylist: () => ok('Opened your commands', { builder: 'list' }) });

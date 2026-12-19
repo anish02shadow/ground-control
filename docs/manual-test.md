@@ -42,7 +42,9 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] Press **Run all**: the steps run in order and each gets a tick. Make one fail (close Notepad first, then a "type" step in an app that can't take it) and run again: the steps after it aren't run.
 - [ ] Type "open notepad" as the name: a note says it already does something and Save stays off. Put "start work" back and press **Save**.
 - [ ] Back in the window, "start work" shows as a chip; press it, or hold Right Ctrl and say "start work": every step runs. "start working on it" doesn't run it.
-- [ ] Say "when I say focus, mute and volume 30": the builder opens with 2 steps. Say "run all", then "save command".
+- [ ] Say "when I say focus, mute and volume 30": the builder opens with 2 steps and runs them at once; both get a tick. Say "done": it saves.
+- [ ] Say "when I say start my day": the builder opens with that whole name and "Add each one that works" on. Say "open notepad" (it opens and is added), "blorp the gizmo" (the strip says it isn't added), "type hello", "remove last step", "call it morning desk", "done". It saves with one step.
+- [ ] Say "when I say scratch, open notepad", then "discard command": nothing is saved.
 - [ ] Make a command with "empty the recycle bin" in the middle: it stops and asks for "yes"; "yes" empties it and runs the rest. Run it again and say anything else: the rest is dropped.
 - [ ] "delete command focus" asks for "yes"; "yes" deletes it. Close Ground Control and start it again: "start work" is still there (in %APPDATA%\Ground Control).
 - [ ] Look in light and dark: the charcoal card, the orange line and the tiles all read clearly.

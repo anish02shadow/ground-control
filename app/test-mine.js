@@ -15,6 +15,9 @@ let bad = 0, n = 0; const eq = (got, want, what) => { n++; if (JSON.stringify(go
   eq(M.teach('when I say "focus mode" turn on do not disturb then volume 30'), { name: 'focus mode', steps: ['turn on do not disturb', 'volume 30'] }, 'teach with quotes');
   eq(M.teach('when I say hello blorp the gizmo').steps, [], 'teach with nothing understood still opens the builder');
   eq(M.teach('open notepad'), null, 'not teaching');
+  eq(M.teach('when I say start my day'), { name: 'start my day', steps: [] }, 'a longer name on its own is kept whole');
+  eq(M.teach('when I say movie night please'), { name: 'movie night', steps: [] }, 'please is not part of the name');
+  for (const s of ['done', 'that\'s it', 'discard command']) eq(typeof M.badName(s), 'string', `“${s}” is for the builder, not a name`);
   // checks and saving
   let c = M.check({ name: 'start work', steps: ['open notepad', 'wait 2 seconds', 'blorp'] });
   eq([c.ok, c.steps.map((s) => s.ok)], [false, [true, true, false]], 'a step it does not know is flagged');

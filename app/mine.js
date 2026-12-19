@@ -8,7 +8,7 @@ const HOME = process.env.GC_HOME || (process.env.APPDATA ? path.join(process.env
 const FILE = path.join(HOME, 'commands.json');
 const MAX_STEPS = 20, MAX_COMMANDS = 200, DEPTH = 3;
 // Always yours to say, so never a name: what stops, answers and pauses.
-const KEPT = /^(?:yes|yeah|yep|no|nope|ok|okay|stop|cancel|cancel that|undo|repeat|next|back|help|start listening|stop listening|run all|add that|add it|save|save it|save command|show my commands|my commands)$/;
+const KEPT = /^(?:yes|yeah|yep|no|nope|ok|okay|stop|cancel|cancel that|undo|repeat|next|back|help|start listening|stop listening|run all|add that|add it|save|save it|save command|done|i m done|that s it|finished|discard command|cancel command|show my commands|my commands)$/;
 
 // How a name is compared: small letters, no punctuation, no "please".
 const norm = (s) => String(s || '').toLowerCase().replace(/[“”"'’.,!?;:]/g, ' ').replace(/^\s*(?:please|ok(?:ay)?|hey)\s+/, '').replace(/\s+(?:please|now)\s*$/, '').replace(/\s+/g, ' ').trim();
@@ -93,6 +93,8 @@ function teach(text) {
     const steps = P.split(rest).map((s) => s.trim()).filter(Boolean);
     if (steps.length && steps.every((s) => P.parse(s) || find(s))) return { name: name.trim(), steps };
   }
-  return { name: (q ? q[1] : w.slice(0, 2).join(' ')).trim(), steps: [] }; // the builder opens and shows what wasn't understood
+  // No steps in it: all of it is the name. A very long one was probably steps that weren't understood.
+  const whole = body.replace(/\s+(?:please|now)$/i, '');
+  return { name: (q ? q[1] : whole.split(/\s+/).length <= 6 ? whole : w.slice(0, 2).join(' ')).trim(), steps: [] };
 }
 module.exports = { FILE, MAX_STEPS, norm, all, find, check, save, remove, removeAll, teach, badName, checkStep, reload: () => { list = null; } };
