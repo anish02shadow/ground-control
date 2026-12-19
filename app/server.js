@@ -16,13 +16,18 @@ const LOG = path.join(__dirname, 'log.txt');
 const listeners = new Set(); let seen = null;
 actions.onQueue((l) => { const line = JSON.stringify({ type: 'queue', ...l }) + '\n'; for (const c of listeners) c.write(line); });
 actions.onKey((state) => { const line = JSON.stringify({ type: 'ptt', state }) + '\n'; for (const c of listeners) c.write(line); }); // the push-to-talk key went down, up, or was part of a shortcut
+// Started by GroundControl.exe (GC_WINDOW) there is no console to close, so closing the window stops it: it quits once
+// no page is listening, after long enough for a reload to come back.
+let quitTimer = null;
+const quit = () => { actions.stop(); setTimeout(() => process.exit(0), 300); };
+const quitAfter = (ms) => { clearTimeout(quitTimer); if (process.env.GC_WINDOW) quitTimer = setTimeout(quit, ms); };
 const server = http.createServer((req, res) => {
   const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
   if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
   if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
   if (req.method === 'GET' && req.url === '/parse.js') return end(200, TYPES['.js'], PARSER);
   if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
-  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command, and one each time the line-up changes
+  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); clearTimeout(quitTimer); res.on('close', () => { listeners.delete(res); if (!listeners.size) quitAfter(5000); }); return; } // stays open: one line per finished command, and one each time the line-up changes
   // The window in front, for the "Talking to" line. Asked often, so a fresh answer is reused for a moment.
   if (req.method === 'GET' && req.url === '/front' && req.headers['x-voice-token'] === TOKEN) {
     if (!seen || Date.now() - seen.at > 800) seen = { at: Date.now(), p: actions.front().then((w) => w, () => null) };
@@ -88,7 +93,7 @@ function browser() {
 }
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Ground Control is already running.' : e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', async () => {
-  try { const i = await actions.init(); console.log(`Ground Control is ready: http://127.0.0.1:${PORT}  (${i.apps} apps found)\nPress Ctrl+C or close this window to stop.`); if (!process.env.VOICE_NO_BROWSER) browser(); }
+  try { const i = await actions.init(); console.log(`Ground Control is ready: http://127.0.0.1:${PORT}  (${i.apps} apps found)\nPress Ctrl+C or close this window to stop.`); if (!process.env.VOICE_NO_BROWSER) browser(); if (!listeners.size) quitAfter(180000); }
   catch (e) { console.error(e.message); process.exit(1); }
 });
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { actions.stop(); setTimeout(() => process.exit(0), 300); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, quit);

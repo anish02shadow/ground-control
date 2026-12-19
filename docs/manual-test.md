@@ -32,6 +32,12 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] Plug in a headset. The microphone list under the card shows it (also in the gear). Pick it, then speak into the headset with the laptop's own mic covered: it hears you, with Start and with the key. Unplug it: it says it's using the Windows default and still hears you.
 - [ ] "show numbers" with the key, let go, then hold again and say a number: it clicks.
 
+## The download
+
+- [ ] Build it (`node packaging/build.js dist/GroundControl --exe`) and double-click GroundControl.exe: no black console opens, and the taskbar shows only the app. On a first start a small "Starting" note shows until the window opens.
+- [ ] Double-click it again while it's running: a box says it is already running.
+- [ ] Reload the window (F5): it keeps working. Close the window: within a few seconds no node.exe or GroundControlHelper.exe from the folder is left in Task Manager.
+
 ## Your own commands
 
 - [ ] Press **Your commands**, then **New command**. Type "start work" under When I say.

@@ -24,7 +24,7 @@ you say against plain rules on your own computer. It doesn't send your screen or
    pressing Start, hold **Right Ctrl**, say one thing, and let go.
 
 The first start takes about a minute while it builds its screen helper. After that it opens in seconds.
-Nothing is installed: to remove it, delete the folder. What's new in each version is on the
+Closing the window stops it. Nothing is installed: to remove it, delete the folder. What's new in each version is on the
 [releases page](https://github.com/anish02shadow/ground-control/releases).
 
 ## Things to say
