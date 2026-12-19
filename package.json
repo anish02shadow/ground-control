@@ -1,6 +1,6 @@
 {
   "name": "ground-control",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Control Windows with your voice. No AI.",
   "license": "MIT",
