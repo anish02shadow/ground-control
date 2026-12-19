@@ -20,6 +20,41 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - [ ] Say ten or more things: the Done list scrolls, nothing overlaps.
 - [ ] The caption at the bottom of the screen is charcoal with an orange edge, fits its words and sits in the middle. With two screens, it shows on the screen of the app you're using. Number tags are orange with white numbers.
 
+## Push-to-talk and the microphone
+
+- [ ] Open Ground Control: it asks for the microphone straight away. The pill says "Off · hold Right Ctrl" and the card says "Or hold Right Ctrl anytime".
+- [ ] Without pressing Start, click into Notepad. Hold Right Ctrl: the caption at the bottom of the screen says "Listening… let go to run it". Say "type hello", let go: hello is typed once, and nothing is typed while the key is still down.
+- [ ] Hold Right Ctrl, say "volume 30" and let go straight away, mid-word if you can: it still runs.
+- [ ] Hold Right Ctrl and press C (copy): no caption stays up and nothing runs.
+- [ ] Play a YouTube video with talking while not holding the key and not started: nothing happens.
+- [ ] Press Start listening: it listens all the time as before, and holding Right Ctrl changes nothing.
+- [ ] Gear > Hold to talk > Caps Lock: hold Caps Lock and speak. Capitals don't switch on. Set it to Off: Caps Lock works normally again and holding it does nothing.
+- [ ] Plug in a headset. The microphone list under the card shows it (also in the gear). Pick it, then speak into the headset with the laptop's own mic covered: it hears you, with Start and with the key. Unplug it: it says it's using the Windows default and still hears you.
+- [ ] "show numbers" with the key, let go, then hold again and say a number: it clicks.
+
+## The download
+
+- [ ] Build it (`node packaging/build.js dist/GroundControl --exe`) and double-click GroundControl.exe: no black console opens, and the taskbar shows only the app. On a first start a small "Starting" note shows until the window opens.
+- [ ] Double-click it again while it's running: a box says it is already running.
+- [ ] Reload the window (F5): it keeps working. Close the window: within a few seconds no node.exe or GroundControlHelper.exe from the folder is left in Task Manager.
+
+## Your own commands
+
+- [ ] Press **Your commands**, then **New command**. Type "start work" under When I say.
+- [ ] Press **Open an app**: the box says "open ". Make it "open notepad" and press **Try it**: Notepad opens and the card says It worked. Press **Add to "start work"**: it appears as step 1 with a tick, joined to When I say by the orange line.
+- [ ] Press **Wait**: a "Wait 2 seconds" pill is added. Hold Right Ctrl, say "type hello", let go: it types, and the card offers to add it.
+- [ ] Turn on **Add each one that works**, say "press enter" (it works, so it's added) and "click wombat" (it fails, so it isn't).
+- [ ] Press the **+** between steps 1 and 2, try "volume 30" and add it: it lands in that spot. Drag a step to another place; × removes one.
+- [ ] Press **Run all**: the steps run in order and each gets a tick. Make one fail (close Notepad first, then a "type" step in an app that can't take it) and run again: the steps after it aren't run.
+- [ ] Type "open notepad" as the name: a note says it already does something and Save stays off. Put "start work" back and press **Save**.
+- [ ] Back in the window, "start work" shows as a chip; press it, or hold Right Ctrl and say "start work": every step runs. "start working on it" doesn't run it.
+- [ ] Say "when I say focus, mute and volume 30": the builder opens with 2 steps and runs them at once; both get a tick. Say "done": it saves.
+- [ ] Say "when I say start my day": the builder opens with that whole name and "Add each one that works" on. Say "open notepad" (it opens and is added), "blorp the gizmo" (the strip says it isn't added), "type hello", "remove last step", "call it morning desk", "done". It saves with one step.
+- [ ] Say "when I say scratch, open notepad", then "discard command": nothing is saved.
+- [ ] Make a command with "empty the recycle bin" in the middle: it stops and asks for "yes"; "yes" empties it and runs the rest. Run it again and say anything else: the rest is dropped.
+- [ ] "delete command focus" asks for "yes"; "yes" deletes it. Close Ground Control and start it again: "start work" is still there (in %APPDATA%\Ground Control).
+- [ ] Look in light and dark: the charcoal card, the orange line and the tiles all read clearly.
+
 ## YouTube in Chrome or Edge (start a video, then leave the mouse outside the video)
 
 - [ ] "captions on", then "captions off": captions turn on and off.

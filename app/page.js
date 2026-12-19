@@ -2,6 +2,13 @@ const $ = (id) => document.getElementById(id), token = document.querySelector('m
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const H = { 'x-voice-token': token };
 let on = false, paused = false;
+// Push-to-talk, on top of Start listening: hold a key at any time, say one thing, and let go. 'off' turns it off.
+const KEYS = { rctrl: 'Right Ctrl', rshift: 'Right Shift', capslock: 'Caps Lock', f8: 'F8', f9: 'F9', scroll: 'Scroll Lock', pause: 'Pause' };
+const pttKey = () => (localStorage.pttKey === 'off' || KEYS[localStorage.pttKey] ? localStorage.pttKey : 'rctrl'), keyName = () => KEYS[pttKey()] || '';
+let held = false, kept = [], holdT = 0, cool = 0;
+// The line under the words: what to do next.
+const hint = () => (held ? `Let go of ${keyName()} to run it` : 'Say “stop listening” to pause');
+const idleHint = () => (keyName() ? `Then click the window you want to control, or hold ${keyName()} anytime` : 'Then click the window you want to control');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const svg = (d, w = 2.2) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`; return s; };
 const ICON = { ok: 'M5 12.5l4.5 4.5L19 7.5', bad: 'M12 6v7.5M12 18h.01', ask: 'M9.2 9.2a2.8 2.8 0 1 1 3.9 2.6c-.7.3-1.1.9-1.1 1.6v.4M12 18h.01', no: 'M7 12h10', x: 'M6 6l12 12M18 6L6 18' };
@@ -72,11 +79,15 @@ $('theme').value = localStorage.theme || '';
 $('theme').onchange = () => { const v = $('theme').value; if (v) localStorage.theme = v; else localStorage.removeItem('theme'); root.dataset.theme = v || (dark.matches ? 'dark' : 'light'); };
 dark.addEventListener('change', (e) => { if (!localStorage.theme) root.dataset.theme = e.matches ? 'dark' : 'light'; });
 $('lang').value = localStorage.lang || 'en-IN';
-const langName = () => { $('langBtn').textContent = $('lang').selectedOptions[0].textContent; };
-langName();
+const langName = () => {};
+$('pttKey').value = pttKey();
+function talkLabels() {
+  $('alt').hidden = !keyName(); $('altKey').textContent = keyName();
+  if (!on) state(idleHint(), keyName() ? 'ready' : 'off');
+}
+$('pttKey').onchange = () => { localStorage.pttKey = $('pttKey').value; if (held) key('cancel'); arm(pttKey()); talkLabels(); };
 const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('aria-expanded', String(open)); };
 $('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
-$('langBtn').onclick = (e) => { e.stopPropagation(); menu(true); $('lang').focus(); };
 $('settings').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => menu(false));
 
@@ -109,16 +120,17 @@ navigator.permissions?.query({ name: 'microphone' }).then((p) => { const c = () 
 // ---- Status: the pill, the card and the line under it ---------------------------------------------
 // mic: off | listening | hearing | paused | error. The page's look follows it.
 const PILL = { off: 'Off', listening: 'Listening', hearing: 'Listening', paused: 'Paused', error: 'Not listening' };
+const pill = (mic) => (mic === 'ready' ? `Off · hold ${keyName()}` : PILL[mic] || mic);
 function state(t, mic) {
   $('state').textContent = t;
-  if (mic) { document.body.dataset.mic = mic; $('pillText').textContent = PILL[mic] || mic; }
-  $('kicker').textContent = !on ? '' : document.body.dataset.mic === 'hearing' ? 'Hearing you' : document.body.dataset.mic === 'paused' ? 'Paused' : 'Listening';
+  if (mic) { document.body.dataset.mic = mic; $('pillText').textContent = pill(mic); }
+  $('kicker').textContent = !on ? '' : document.body.dataset.mic === 'hearing' ? 'Hearing you' : document.body.dataset.mic === 'paused' ? 'Paused' : held && !on ? `Holding ${keyName()}` : 'Listening';
 }
 // What it is hearing right now. Words that have settled are dark; the ones speech recognition may still change are grey.
 let lastHeard = [], idleT = 0;
 function live(text, final) {
   clearTimeout(idleT); const h = $('heard');
-  if (!text) { if (on && document.body.dataset.mic === 'hearing') state('Say “stop listening” to pause', 'listening'); h.classList.add('idle'); $('said').textContent = paused ? 'Say “start listening” to carry on' : 'Speak to the window in front'; $('tail').textContent = ''; lastHeard = []; return; }
+  if (!text) { if (on && document.body.dataset.mic === 'hearing') state(hint(), 'listening'); h.classList.add('idle'); $('said').textContent = paused ? 'Say “start listening” to carry on' : 'Speak to the window in front'; $('tail').textContent = ''; lastHeard = []; return; }
   h.classList.remove('idle');
   const w = text.trim().split(/\s+/); let k = 0; while (k < w.length && k < lastHeard.length && w[k].toLowerCase() === lastHeard[k].toLowerCase()) k++;
   if (final) k = w.length; lastHeard = w;
@@ -131,7 +143,7 @@ const BARS = 22; $('meter').append(...Array.from({ length: BARS }, (_, i) => { c
 let meter = null;
 async function levels() {
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, ...(localStorage.mic ? { deviceId: { exact: localStorage.mic } } : {}) } });
     const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an);
     const data = new Uint8Array(an.fftSize), hist = new Array(BARS).fill(0), bars = [...$('meter').children]; let t = 0;
     const tick = (now) => {
@@ -209,8 +221,9 @@ function done(r) {
 }
 function finished(r) {
   if (r.type === 'queue') return lineUp(r);
-  done(r);
-  if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state('Say “stop listening” to pause', 'listening'); }
+  if (r.type === 'ptt') return key(r.state);
+  done(r); if (window.GroundMine) GroundMine.result(r); // the command builder hears every result too
+  if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state(hint(), 'listening'); }
 }
 (async function results() { // results and the line-up arrive here whenever they change
   for (;;) { try { const rd = (await fetch('/results', { headers: H })).body.pipeThrough(new TextDecoderStream()).getReader(); let buf = ''; for (;;) { const { value, done: end } = await rd.read(); if (end) break; buf += value; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) if (l.trim()) finished(JSON.parse(l)); } } catch {} await new Promise((r) => setTimeout(r, 1000)); }
@@ -226,6 +239,7 @@ function send(said) {
 }
 function heard(all) {
   const list = all.map((s) => s.trim()).filter(Boolean); if (!list.length) return;
+  if (window.GroundMine && GroundMine.heard(list)) return; // "add that", "run all", "save command" while building one
   if (paused && !list.some((s) => /^(?:please )?(?:(?:start|resume|continue) listening|wake up|listen again)$/i.test(s))) return;
   send(list);
 }
@@ -235,11 +249,11 @@ const label = (main) => { $('goLabel').textContent = main; $('title').textConten
 const blocked = () => stop('The microphone is blocked. Allow it from the icon in the address bar, or in Windows Settings > Privacy > Microphone.', 'error');
 // listen.js keeps recognition running and restarts it when it gets stuck on a word, so new words always come through.
 const ear = SR && GroundListen.create({
-  Recognition: SR,
-  onStart: () => { step('mic'); if (!paused) state('Say “stop listening” to pause', 'listening'); },
-  onSound: () => { if (!paused) state('Say “stop listening” to pause', 'hearing'); },
-  onInterim: (text) => { if (paused) return; live(text); if (document.body.dataset.mic !== 'hearing') state('Say “stop listening” to pause', 'hearing'); }, // words show while you are still saying them
-  onFinal: (all) => { live(all[0], true); heard(all); },
+  Recognition: SR, track: () => (mic.stream && mic.stream.getAudioTracks()[0]) || null, // the microphone picked in the window, if any
+  onStart: () => { step('mic'); if (!paused) state(hint(), held ? 'hearing' : 'listening'); },
+  onSound: () => { if (!paused) state(hint(), 'hearing'); },
+  onInterim: (text) => { if (paused) return; live(text); if (document.body.dataset.mic !== 'hearing') state(hint(), 'hearing'); }, // words show while you are still saying them
+  onFinal: (all) => { live(all[0], true); if (held) kept.push(all); else heard(all); }, // while the key is held, commands wait for it to be let go
   onReset: () => live(''), // the half-heard words were dropped, so they don't stay on screen
   onError: (kind) => {
     if (kind === 'blocked') blocked();
@@ -248,17 +262,63 @@ const ear = SR && GroundListen.create({
   },
 });
 if (!ear) { state('This browser has no speech recognition. Open Ground Control in Chrome or Edge.', 'error'); $('go').disabled = true; }
-function stop(msg, mic) {
-  on = false; ear.stop(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
+// ---- The microphone: Windows' default, or one picked in the window ----------------------------------------------------
+// Speech recognition hears the picked microphone through its own audio track (Chrome and Edge 135 and newer). Kept open
+// only while it listens. If the picked one is unplugged, it uses the Windows default and says so.
+const mic = { stream: null };
+async function openMic() {
+  const id = localStorage.mic; if (!id) return; if (mic.stream && mic.stream.active) return;
+  try { mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: id }, echoCancellation: true, noiseSuppression: true } }); }
+  catch { mic.stream = null; state('The microphone you picked isn’t there, so it’s using the Windows default', on ? 'listening' : 'hearing'); }
+}
+function closeMic() { if (mic.stream) mic.stream.getTracks().forEach((t) => t.stop()); mic.stream = null; }
+async function mics() { // fills both microphone lists (in the window and in the gear)
+  let list = []; try { list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput'); } catch {}
+  const def = list.find((d) => d.deviceId === 'default'), name = (d) => (d.label || 'Microphone').replace(/^(Default|Communications) - /, '');
+  const opts = [['', def && def.label ? `Windows default (${name(def)})` : 'Windows default'], ...list.filter((d) => d.deviceId && !['default', 'communications'].includes(d.deviceId)).map((d) => [d.deviceId, name(d)])];
+  const pick = localStorage.mic || '';
+  if (pick && !opts.some((o) => o[0] === pick)) opts.push([pick, 'Picked microphone (not plugged in)']);
+  for (const sel of [$('mic'), $('micGear')]) { sel.replaceChildren(...opts.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; })); sel.value = pick; }
+}
+for (const sel of ['mic', 'micGear']) $(sel).onchange = (e) => { const v = e.target.value; if (v) localStorage.mic = v; else localStorage.removeItem('mic'); mics(); closeMic(); if (on) go(); };
+navigator.mediaDevices?.addEventListener?.('devicechange', () => mics());
+
+// ---- Push-to-talk ---------------------------------------------------------------------------------------------------
+// The key went down (listen), up (stop, and run what was said) or was part of a shortcut like Right Ctrl+C (drop what
+// was heard). Commands said while it is held wait until it is let go, so the key never mixes with the keys Ground
+// Control presses. While Start listening is on, it is already listening, so the key does nothing.
+const arm = (k) => fetch('/ptt', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ key: k }) }).then((r) => r.json()).then((r) => { if (!r.ok) state(r.message, 'error'); }).catch(() => {});
+async function key(s) {
+  if (on || !ear || !keyName()) return;
+  if (s === 'down') {
+    if (held) return; held = true; kept = []; paused = false; clearTimeout(cool);
+    document.body.classList.add('on'); live(''); state(hint(), 'hearing');
+    clearTimeout(holdT); holdT = setTimeout(() => key('up'), 60000); // a let-go that never came
+    await openMic(); if (held && !on) ear.start($('lang').value);
+  } else if (s === 'up' || s === 'cancel') {
+    if (!held) return; held = false; clearTimeout(holdT);
+    if (s === 'up') { ear.finish(); const k = kept; kept = []; for (const all of k) heard(all); } else { ear.stop(); kept = []; live(''); }
+    cool = setTimeout(() => { if (held || on) return; closeMic(); document.body.classList.remove('on'); state(idleHint(), 'ready'); live(''); }, s === 'up' ? 2500 : 0); // the words stay up a moment
+  }
+}
+function stop(msg, mic_) {
+  on = false; held = false; kept = []; clearTimeout(holdT); ear.stop(); closeMic(); quiet(); clearTimeout(frontT); document.body.classList.remove('on');
   label('Start listening'); $('go').setAttribute('aria-pressed', 'false');
-  state(msg || 'Then click the window you want to control', mic || 'off'); talkingTo(null);
+  state(msg || idleHint(), mic_ || (keyName() ? 'ready' : 'off')); talkingTo(null);
 }
-function go() {
-  quiet(); on = true; paused = false; document.body.classList.add('on');
-  ear.start($('lang').value); // the microphone stays open between phrases
-  label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state('Say “stop listening” to pause', 'listening'); live('');
-  levels(); watchFront(); talkingTo(null);
+async function go() {
+  quiet(); on = true; paused = false; held = false; kept = []; clearTimeout(cool); document.body.classList.add('on');
+  label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state(hint(), 'listening'); live('');
+  watchFront(); talkingTo(null);
+  await openMic(); if (on) { ear.start($('lang').value); levels(); } // the microphone stays open between phrases
 }
+// The key works without pressing Start, so the microphone is asked for when the window opens, while it is in front,
+// not on the first hold behind another app. Then the microphone names can be shown.
+(async function ready() {
+  try { const p = await navigator.permissions.query({ name: 'microphone' }); if (p.state === 'prompt' && keyName()) { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach((t) => t.stop()); } } catch {}
+  mics();
+})();
 $('go').onclick = () => (on ? stop() : go());
 $('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) go(); };
+arm(pttKey()); talkLabels(); // watches the key from the moment the window opens
 $('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };

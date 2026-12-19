@@ -5,7 +5,7 @@ const { spawn } = require('child_process');
 const actions = require('./actions');
 const PORT = Number(process.env.VOICE_PORT) || 3055, TOKEN = crypto.randomBytes(18).toString('hex');
 const HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
-const FILES = { '/listen.js': 'listen.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/ui/app.css': 'ui/app.css',
+const FILES = { '/listen.js': 'listen.js', '/phrases.js': 'phrases.js', '/page.js': 'page.js', '/mine-ui.js': 'mine-ui.js', '/ui/app.css': 'ui/app.css',
   '/ui/fonts/inter-latin-wght-normal.woff2': 'ui/fonts/inter-latin-wght-normal.woff2',
   // The logo, which Chrome and Edge show on the app window and its taskbar button (made by packaging/icons.js).
   '/favicon.ico': 'ui/icon.ico' };
@@ -15,13 +15,19 @@ const PARSER = `(function () {\n  var defs = {\n${['words', 'parse'].map((n) => 
 const LOG = path.join(__dirname, 'log.txt');
 const listeners = new Set(); let seen = null;
 actions.onQueue((l) => { const line = JSON.stringify({ type: 'queue', ...l }) + '\n'; for (const c of listeners) c.write(line); });
+actions.onKey((state) => { const line = JSON.stringify({ type: 'ptt', state }) + '\n'; for (const c of listeners) c.write(line); }); // the push-to-talk key went down, up, or was part of a shortcut
+// Started by GroundControl.exe (GC_WINDOW) there is no console to close, so closing the window stops it: it quits once
+// no page is listening, after long enough for a reload to come back.
+let quitTimer = null;
+const quit = () => { actions.stop(); setTimeout(() => process.exit(0), 300); };
+const quitAfter = (ms) => { clearTimeout(quitTimer); if (process.env.GC_WINDOW) quitTimer = setTimeout(quit, ms); };
 const server = http.createServer((req, res) => {
   const end = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body); };
   if (!HOSTS.has(req.headers.host)) return end(403, 'text/plain', 'no');
   if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
   if (req.method === 'GET' && req.url === '/parse.js') return end(200, TYPES['.js'], PARSER);
   if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
-  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); req.on('close', () => listeners.delete(res)); return; } // stays open: one line per finished command, and one each time the line-up changes
+  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); clearTimeout(quitTimer); res.on('close', () => { listeners.delete(res); if (!listeners.size) quitAfter(5000); }); return; } // stays open: one line per finished command, and one each time the line-up changes
   // The window in front, for the "Talking to" line. Asked often, so a fresh answer is reused for a moment.
   if (req.method === 'GET' && req.url === '/front' && req.headers['x-voice-token'] === TOKEN) {
     if (!seen || Date.now() - seen.at > 800) seen = { at: Date.now(), p: actions.front().then((w) => w, () => null) };
@@ -32,19 +38,49 @@ const server = http.createServer((req, res) => {
     req.on('end', () => { let n; try { n = Number(JSON.parse(b).n); } catch { return end(400, 'text/plain', 'bad'); } end(200, 'application/json', JSON.stringify({ dropped: actions.dropOne(n) })); });
     return;
   }
+  // Push-to-talk: which key to hold, or "off".
+  if (req.method === 'POST' && req.url === '/ptt' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+    req.on('end', async () => { let key; try { key = String(JSON.parse(b).key); } catch { return end(400, 'text/plain', 'bad'); } end(200, 'application/json', JSON.stringify(await actions.pushToTalk(key))); });
+    return;
+  }
   // Only our own page knows the token, so other websites can't send commands.
   if (req.method === 'POST' && req.url === '/say' && req.headers['x-voice-token'] === TOKEN) {
     let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });
     req.on('end', async () => {
       let text; try { text = [].concat(JSON.parse(b).text).map((t) => String(t || '').slice(0, 1000)).filter(Boolean).slice(0, 5); } catch { return end(400, 'text/plain', 'bad'); }
-      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); const r = { n: s.n, ...(await s.done) }; // answers at once, so the next phrase is never held up
-      for (const c of listeners) c.write(JSON.stringify(r) + '\n');
-      fs.appendFile(LOG, `${new Date().toLocaleTimeString()} | ${text.join(' / ')} | ${r.id || 'no match'} | ${String(r.message).replace(/\s*\n\s*/g, ' / ').slice(0, 300)} | ${r.ms} ms\n`, () => {});
+      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); report(s, text); // answers at once, so the next phrase is never held up
+    });
+    return;
+  }
+  // Your own commands: list, check, save, delete, and the builder's "Run all".
+  if (req.method === 'GET' && req.url === '/mine' && req.headers['x-voice-token'] === TOKEN) return end(200, 'application/json', JSON.stringify({ commands: actions.mine.all(), where: actions.mine.FILE }));
+  if (req.method === 'POST' && req.url === '/mine' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 20000) req.destroy(); });
+    req.on('end', () => {
+      let q; try { q = JSON.parse(b); } catch { return end(400, 'text/plain', 'bad'); }
+      const steps = [].concat(q.steps || []).map((x) => String(x || '').slice(0, 300)).slice(0, 40), name = String(q.name || '').slice(0, 80), was = q.was ? String(q.was).slice(0, 80) : '';
+      let out;
+      try {
+        if (q.op === 'check') out = actions.mine.check({ name, steps, was });
+        else if (q.op === 'save') out = actions.mine.save({ name, steps, was });
+        else if (q.op === 'delete') out = { ok: !!actions.mine.remove(name) };
+        else if (q.op === 'deleteAll') out = { ok: true, n: actions.mine.removeAll() };
+        else if (q.op === 'run') { if (!steps.length) out = { ok: false }; else { const s = actions.runSteps(name, steps); out = { ok: true, n: s.n }; report(s, [s.text]); } }
+        else return end(400, 'text/plain', 'bad');
+      } catch (e) { out = { ok: false, error: e.message }; }
+      end(200, 'application/json', JSON.stringify(out));
     });
     return;
   }
   end(404, 'text/plain', 'not found');
 });
+// When a command finishes: tell the window, and add a line to the log.
+async function report(s, text) {
+  const r = { n: s.n, ...(await s.done) };
+  for (const c of listeners) c.write(JSON.stringify(r) + '\n');
+  fs.appendFile(LOG, `${new Date().toLocaleTimeString()} | ${text.join(' / ')} | ${r.id || 'no match'} | ${String(r.message).replace(/\s*\n\s*/g, ' / ').slice(0, 300)} | ${r.ms} ms\n`, () => {});
+}
 function browser() {
   // Chrome unless you ask for Edge. Edge comes with Windows, so it is the fallback when Chrome is not installed.
   const find = (rel) => [process.env['ProgramFiles'], process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean).map((d) => path.join(d, rel)).find((f) => fs.existsSync(f));
@@ -57,7 +93,7 @@ function browser() {
 }
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? 'Ground Control is already running.' : e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', async () => {
-  try { const i = await actions.init(); console.log(`Ground Control is ready: http://127.0.0.1:${PORT}  (${i.apps} apps found)\nPress Ctrl+C or close this window to stop.`); if (!process.env.VOICE_NO_BROWSER) browser(); }
+  try { const i = await actions.init(); console.log(`Ground Control is ready: http://127.0.0.1:${PORT}  (${i.apps} apps found)\nPress Ctrl+C or close this window to stop.`); if (!process.env.VOICE_NO_BROWSER) browser(); if (!listeners.size) quitAfter(180000); }
   catch (e) { console.error(e.message); process.exit(1); }
 });
-for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { actions.stop(); setTimeout(() => process.exit(0), 300); });
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, quit);

@@ -20,10 +20,11 @@ you say against plain rules on your own computer. It doesn't send your screen or
 2. Open the **GroundControl** folder and double-click **GroundControl.exe**.
 3. If Windows says it protected your PC, choose **More info**, then **Run anyway**. Ground Control isn't signed with a
    paid certificate yet, so Windows doesn't know it. You only do this once.
-4. Press **Start listening** and allow the microphone. Click on the app you want to control, and talk to it.
+4. Allow the microphone. Press **Start listening**, click on the app you want to control, and talk to it. Or, without
+   pressing Start, hold **Right Ctrl**, say one thing, and let go.
 
 The first start takes about a minute while it builds its screen helper. After that it opens in seconds.
-Nothing is installed: to remove it, delete the folder. What's new in each version is on the
+Closing the window stops it. Nothing is installed: to remove it, delete the folder. What's new in each version is on the
 [releases page](https://github.com/anish02shadow/ground-control/releases).
 
 ## Things to say
@@ -40,12 +41,51 @@ Nothing is installed: to remove it, delete the folder. What's new in each versio
 | play, pause, skip ahead 30 seconds, full screen | videos on YouTube, Netflix and more |
 | volume 30, mute, turn on night light | laptop settings |
 | open Notepad and type hello | several steps in one go |
+| when I say start work, open Slack and open VS Code | makes your own command (see below) |
 | cancel that, stop | drops the last command, or all of them |
 | stop listening, start listening | pauses and carries on |
 
-There are hundreds more, for VS Code, the terminal and git, timers, sums and more. The window lists them all under
-**All you can say** (the same list is in [app/phrases.js](app/phrases.js)), and you can type a command in the box at
-the bottom to try it without speaking.
+## Your own commands
+
+Teach it a name, and saying that name runs all its steps. Press **Your commands** at the bottom of the window, then
+**New command**:
+
+1. Type the name under **When I say**, like "start work".
+2. Pick a kind of step (Open an app, Go to a site, Type text, Press keys, Click, Wait, Volume, or one of your other
+   commands), fill it in and press **Try it**. It really runs, so you see whether it works.
+3. Press **Add**. Or turn on **Add each one that works** and just go through your routine: every command that works
+   is added. The **+** between two steps adds the next one there; drag a step to move it, × to remove it.
+4. **Run all** tries every step in order and ticks the ones that work. Then **Save**.
+
+Or build it all by voice:
+
+1. Say "when I say start work". The builder opens.
+2. Say each step, one at a time: "open Slack", "open VS Code". Each one runs, and is added if it works.
+3. Say "done" to save it.
+
+You can also start with the steps, "when I say start work, open Slack and open VS Code": they're added and run at once.
+While building, "remove last step", "call it focus time", "run all" and "discard command" work too. Later,
+"delete command start work" asks for "yes".
+
+The steps run one by one with the same rules as when you say them. A step that fails stops the rest, and the caption
+says which. Shutting down, emptying the Recycle Bin and risky terminal commands still wait for your "yes", then the
+rest carries on. A name that already means something, like "open Notepad" or "stop", can't be used. Your commands are
+kept in your Windows user folder (`%APPDATA%\Ground Control\commands.json`), so a new version keeps them; deleting
+the Ground Control folder doesn't remove them, so the list has **Delete all my commands**.
+
+## Push-to-talk and your microphone
+
+Besides **Start listening**, you can hold **Right Ctrl** at any time, say one thing, and let go: it runs when you let go.
+Nothing is heard when you're not holding it, so a TV or people talking nearby can't set it off. If you press another
+key while holding it, like Right Ctrl+C, that's a shortcut, so what it heard is dropped.
+
+The gear at the top has:
+
+- **Hold to talk:** Right Ctrl, Right Shift, Caps Lock, F8, F9, Scroll Lock, Pause, or Off. Laptops with a Copilot key
+  often have no Right Ctrl, so pick Caps Lock there. Caps Lock and the F keys don't do their usual job while
+  Ground Control is open.
+- **Microphone:** Windows' default, or a headset or webcam microphone. The same list is under the orange card. Picking
+  one needs Chrome or Edge 135 or newer; older ones use Windows' default.
 
 ## What it needs
 
@@ -67,8 +107,10 @@ the bottom to try it without speaking.
 ## If something isn't working
 
 - **Windows protected your PC:** choose **More info**, then **Run anyway**.
-- **It doesn't hear you:** check the microphone is allowed for Chrome or Edge, and that the pill at the top says
-  Listening. Say "start listening" if it's Paused.
+- **It doesn't hear you:** check the microphone is allowed for Chrome or Edge, and that the right one is picked under
+  the orange card. Say "start listening" if the pill says Paused.
+- **Holding the key does nothing:** apps running as administrator can keep their keys from Ground Control. Click
+  another window, or pick another key in the gear menu.
 - **It can't click inside a window:** Windows doesn't let normal programs control windows that run as administrator.
   In apps that don't name their buttons, say "show numbers" or "show grid".
 - **It uses Chrome but you want Edge:** start it with `GroundControl.exe edge`.

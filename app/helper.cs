@@ -362,6 +362,60 @@ static class P {
     return v != null && !ro && e.Patterns.Text.IsSupported;
   }
   static ushort[] Vks(string s) { return Array.ConvertAll(s.Split(','), ushort.Parse); }
+  // ---- Push-to-talk: one key, watched everywhere in Windows ---------------------------------------------------------------
+  // "ptt <vk> <1 to keep the key from reaching apps>" picks the key; "ptt 0" turns it off. A low-level keyboard hook on its
+  // own thread looks at that one key and nothing else, and keeps nothing. Keys Ground Control presses itself are ignored.
+  // Out, not asked for: "ptt", then "down", "up" or "cancel", then "end". Cancel means another key was pressed while it was
+  // held (a shortcut like Right Ctrl+C), so what was said should be dropped.
+  delegate IntPtr KeyProc(int code, IntPtr w, IntPtr l);
+  [StructLayout(LayoutKind.Sequential)] struct KBD { public uint vk, scan, flags, time; public IntPtr extra; }
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, KeyProc fn, IntPtr mod, uint thread);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+  static readonly KeyProc keyProc = OnKey; // kept in a field, so the garbage collector never frees what Windows calls
+  static volatile int talkVk; static volatile bool talkSwallow; static bool talkDown, talkSpoiled; static IntPtr keyHook; static Thread keyThread;
+  static readonly System.Collections.Concurrent.BlockingCollection<string> talkOut = new System.Collections.Concurrent.BlockingCollection<string>();
+  static void Tell(string what) { talkOut.Add(what); } // written by its own thread, so the hook never waits on the pipe
+  static void TalkKey(string[] a, StringBuilder o) {
+    talkVk = int.Parse(a[0]); talkSwallow = a.Length > 1 && a[1] == "1";
+    if (keyThread != null || talkVk == 0) return;
+    var writer = new Thread(delegate() { foreach (var w in talkOut.GetConsumingEnumerable()) lock (outLock) { Console.Write("ptt\n" + w + "\nend\n"); Console.Out.Flush(); } }); writer.IsBackground = true; writer.Start();
+    var ready = new ManualResetEvent(false);
+    keyThread = new Thread(delegate() {
+      keyHook = SetWindowsHookEx(13, keyProc, GetModuleHandle(null), 0); ready.Set();
+      // Every quarter second: the key was turned off while held, or its let-go was missed (Windows can drop a slow hook).
+      var check = new System.Windows.Forms.Timer(); check.Interval = 250; check.Tick += delegate {
+        if (!talkDown) return; int vk = talkVk;
+        if (vk == 0) { Release("cancel"); return; }
+        if (!talkSwallow && (GetAsyncKeyState(vk) & 0x8000) == 0) Release(talkSpoiled ? null : "up");
+      }; check.Start();
+      System.Windows.Forms.Application.Run();
+    });
+    keyThread.IsBackground = true; keyThread.SetApartmentState(ApartmentState.STA); keyThread.Start(); ready.WaitOne(3000);
+    if (keyHook == IntPtr.Zero) o.Append("error\tWindows did not let Ground Control watch the push-to-talk key.\n");
+  }
+  static void Release(string what) {
+    talkDown = false; if (what != null) Tell(what);
+    if (what == "up") Ui(delegate { hide.Stop(); hide.Interval = 1500; hide.Start(); }); // the result's caption replaces it
+    else Ui(delegate { hide.Stop(); bar.Hide(); });
+  }
+  static IntPtr OnKey(int code, IntPtr w, IntPtr l) {
+    int vk = talkVk;
+    if (code >= 0 && vk != 0) {
+      var k = (KBD)Marshal.PtrToStructure(l, typeof(KBD));
+      bool injected = (k.flags & 0x10) != 0, up = (k.flags & 0x80) != 0;
+      if (!injected && k.vk == vk) {
+        if (!up && !talkDown) {
+          talkDown = true; talkSpoiled = false; Tell("down");
+          var t = new System.Windows.Forms.Timer(); t.Interval = 150; t.Tick += delegate { t.Stop(); t.Dispose(); // a quick tap or a shortcut shows nothing
+            if (talkDown && !talkSpoiled) Ui(delegate { hide.Stop(); bar.ShowBar(new[] { "Listening\u2026 let go to run it" }); }); }; t.Start();
+        } else if (up && talkDown) Release(talkSpoiled ? null : "up");
+        if (talkSwallow) return (IntPtr)1;
+      } else if (!injected && !up && talkDown && !talkSpoiled) { talkSpoiled = true; Tell("cancel"); Ui(delegate { hide.Stop(); bar.Hide(); }); }
+    }
+    return CallNextHookEx(keyHook, code, w, l);
+  }
   static void Do(string cmd, string[] a, StringBuilder o) {
     Func<int, int> I = delegate(int i) { return int.Parse(a[i]); };
     switch (cmd) {
@@ -397,6 +451,7 @@ static class P {
       case "select": o.Append("found\t" + (Select(a[0]) ? 1 : 0) + "\n"); break;
       case "media": Playing(a, o); break;
       case "say": Say(a[0]); break;
+      case "ptt": TalkKey(a, o); break;
       case "marks": Marks(a.Length > 0 ? a[0] : ""); break;
       default: o.Append("error\tunknown " + cmd + "\n"); break;
     }

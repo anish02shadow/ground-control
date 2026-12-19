@@ -10,6 +10,8 @@
   <button class="icon" id="gear" type="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="menu" id="settings" hidden>
     <label>Language<select id="lang"><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option></select></label>
+    <label>Microphone<select id="micGear"><option value="">Windows default</option></select></label>
+    <label>Hold to talk<select id="pttKey"><option value="off">Off</option><option value="rctrl">Right Ctrl</option><option value="rshift">Right Shift</option><option value="capslock">Caps Lock</option><option value="f8">F8</option><option value="f9">F9</option><option value="scroll">Scroll Lock</option><option value="pause">Pause</option></select></label>
     <label>Look<select id="theme"><option value="">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
   </div>
 </header>
@@ -19,14 +21,20 @@
   <div class="copy">
     <p class="kicker" id="kicker"></p>
     <h1 class="title" id="title">Start listening</h1>
+    <p class="alt" id="alt">Or hold <kbd id="altKey">Right Ctrl</kbd> anytime, speak, and let go</p>
     <p class="heard" id="heard" aria-hidden="true"><span id="said"></span><span class="tail" id="tail"></span><i class="car"></i></p>
   </div>
   <div class="foot"><span class="meter" id="meter" aria-hidden="true"></span><p class="state" id="state" role="status">Then click the window you want to control</p></div>
 </section>
 
+<label class="microw"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg><span class="sr">Microphone</span><select id="mic"><option value="">Windows default</option></select></label>
 <div class="tgt" id="tgt"><span class="ap" id="tgtIcon">?</span><span id="tgtText">No window picked yet</span><span class="hint" id="tgtHint">Click any app after you start</span></div>
 
 <main class="feed" id="feed">
+  <section id="mineSec" hidden>
+    <h2 class="sec">Your commands<span class="r" id="mineHint">Say one to run it</span></h2>
+    <div class="minechips" id="mineChips"></div>
+  </section>
   <section id="welcome">
     <div class="first-wrap" id="first">
       <h2 class="sec">Get going<span class="r" id="firstCount">0 of 3 done</span></h2>
@@ -51,13 +59,15 @@
 
 <footer class="cb">
   <form id="f"><label class="in"><span class="pr" aria-hidden="true">&gt;_</span><input id="t" placeholder="Type a command instead" autocomplete="off" aria-label="Type a command"><kbd>Enter</kbd></label></form>
-  <div class="ft"><button type="button" id="langBtn">English (India)</button><button type="button" id="all" aria-controls="sheet">All you can say ›</button></div>
+  <div class="ft"><button type="button" id="mineBtn" class="or" aria-controls="mineView">Your commands ›</button><button type="button" id="all" aria-controls="sheet">All you can say ›</button></div>
 </footer>
+
+<section class="mview" id="mineView" hidden aria-label="Your commands"></section>
 
 <div class="sheet" id="sheet" hidden>
   <div class="sheet-hd"><h2>All you can say</h2><button class="icon" id="sheetClose" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <p class="sheet-sub">Tap one to put it in the box, then press Enter.</p>
   <div class="say" id="say"></div>
 </div>
-<script src="/listen.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script>
+<script src="/listen.js"></script><script src="/phrases.js"></script><script src="/parse.js"></script><script src="/page.js"></script><script src="/mine-ui.js"></script>
 </body></html>

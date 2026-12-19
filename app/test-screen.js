@@ -143,7 +143,7 @@ const run = async (said, sc) => { helper.ask = sc.ask; const c = P.parse(said); 
   for (const [head, list] of window.VoicePhrases) for (const raw of list) {
     const base = raw.replace(/\s*\(.*\)$/, ''); const first = base.split(' / ')[0];
     const tries = /^show grid, then/.test(base) ? ['show grid', 'click'] : base.split(' / ').map((x, i) => (i && x.split(' ').length <= 2 && first.split(' ').length > 1 && !P.parse(x) ? first.split(' ').slice(0, -1).concat(x).join(' ') : x));
-    for (const t of tries) { const c = P.parse(t) || (P.correction(t) || {}).cmds; eq([t, !!c && c.every((x) => !!A.DO[x.id] || ['pause', 'resume', 'repeat', 'unqueue', 'queue', 'stop', 'cancel', 'pick'].includes(x.id))], [t, true], `${head}: ${t}`); }
+    for (const t of tries) { const c = P.parse(t) || (P.correction(t) || {}).cmds || A.understand(t).cmds; eq([t, !!c && c.every((x) => !!A.DO[x.id] || ['pause', 'resume', 'repeat', 'unqueue', 'queue', 'stop', 'cancel', 'pick'].includes(x.id))], [t, true], `${head}: ${t}`); }
   }
   console.log(`${n - bad}/${n} screen checks passed`); process.exit(bad ? 1 : 0);
 })();

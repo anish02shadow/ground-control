@@ -30,7 +30,7 @@ You need
   speech service. Nothing is sent to Ground Control's makers.
 
 Stop it
-  Close the Ground Control window and the black window behind it.
+  Close the Ground Control window.
 
 Remove it
   Delete this folder. Nothing is installed anywhere else.

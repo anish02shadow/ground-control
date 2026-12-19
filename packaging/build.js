@@ -16,7 +16,7 @@ const INSTALL = !args.includes('--no-install'), PROGRAM = path.join(OUT, 'progra
 
 // Only files tracked in git, so nothing local (browser profiles, logs, data/) can slip in.
 const tracked = execFileSync('git', ['ls-files', '-z', 'app', 'lib', 'package.json', 'package-lock.json'], { cwd: ROOT, encoding: 'utf8' }).split('\0').filter(Boolean);
-const SKIP = [/^app\/(test|test-listen|sweep)\.js$/, /(^|\/)\.gitignore$/];
+const SKIP = [/^app\/(test|test-listen|test-mine|sweep)\.js$/, /(^|\/)\.gitignore$/];
 const files = tracked.filter((f) => !SKIP.some((re) => re.test(f)));
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -37,7 +37,7 @@ if (process.env.NODE_LICENSE) fs.copyFileSync(process.env.NODE_LICENSE, path.joi
 function launcher() {
   const win = process.env.WINDIR || 'C:\\Windows', csc = path.join(win, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   const out = path.join(OUT, 'GroundControl.exe'), icon = path.join(ROOT, 'app', 'ui', 'icon.ico'), src = path.join(__dirname, 'launcher.cs');
-  const opts = ['/nologo', '/optimize', '/target:exe', `/win32icon:${icon}`, `/out:${out}`, src];
+  const opts = ['/nologo', '/optimize', '/target:winexe', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', `/win32icon:${icon}`, `/out:${out}`, src]; // winexe: no console window
   for (const [exe, args] of [[csc, opts], ['mcs', opts.filter((o) => o !== '/nologo')]]) {
     if (exe === csc && (process.platform !== 'win32' || !fs.existsSync(csc))) continue;
     try { execFileSync(exe, args, { stdio: 'pipe' }); return true; } catch { /* try the next one */ }
