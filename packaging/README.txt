@@ -33,7 +33,9 @@ Stop it
   Close the Ground Control window.
 
 Remove it
-  Delete this folder. Nothing is installed anywhere else.
+  Delete this folder. If you got the AI helper or Parakeet, press Remove under
+  the gear first, or delete %LOCALAPPDATA%\Ground Control\models.
+  Your own commands are in %APPDATA%\Ground Control.
 
 Licences
   Ground Control is free and open source under the MIT licence (LICENSE).

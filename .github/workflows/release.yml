@@ -89,7 +89,7 @@ jobs:
           NOTES="docs/release-notes/$TAG.md"
           if [ ! -f "$NOTES" ]; then
             NOTES=default-notes.md
-            echo "Control Windows with your voice, no AI. Download GroundControl-Windows.zip, unzip it and double-click GroundControl.exe. README.txt inside has the rest." > "$NOTES"
+            echo "Control Windows with your voice. Download GroundControl-Windows.zip, unzip it and double-click GroundControl.exe. README.txt inside has the rest." > "$NOTES"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" GroundControl-Windows.zip --clobber

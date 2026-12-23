@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/anish02shadow/ground-control)](https://github.com/anish02shadow/ground-control/releases/latest)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-Control Windows with your voice. No AI, no account, no subscription.
+Control Windows with your voice. No account, no subscription, and no AI unless you turn it on.
 
 Say "show numbers" and every button, link and field on screen gets an orange number. Say the number and it's clicked.
 Say "open Notepad", "scroll down a bit", "type hello world" or "volume 30" and it happens. Ground Control matches what
@@ -95,7 +95,7 @@ The gear at the top has:
 
 ## Private and safe
 
-- **No AI model.** Plain rules on your own computer turn your words into commands.
+- **No AI unless you ask for it.** Plain rules on your own computer turn your words into commands.
 - **Nothing sent by Ground Control.** Your speech is turned into text by the speech service built into Chrome or Edge,
   under that browser's terms. Ground Control's window only talks to your own computer, on `127.0.0.1`.
 - **A log you can read.** What it heard is kept in `program\app\log.txt`, on your computer only. Delete it any time.
@@ -104,9 +104,16 @@ The gear at the top has:
   wait for a spoken "yes". Anything else cancels them.
 - **Only its own window can send commands.** Other websites and programs can't.
 
-**Optional local speech.** Under the gear you can swap the browser's speech service for Whisper running on your own
-PC ([setup](docs/LOCAL-WHISPER.md)). Whisper is an AI model, used only to turn speech into words; commands are still
-matched by plain rules. It is off unless you install and pick it.
+## Two optional downloads
+
+Both are under the gear, run on your own laptop, and can be removed there. Without them everything else works the same.
+
+- **AI helper** (2.6 GB): when no rule finds what you mean, like "click the one that makes the player wider", Google's
+  Gemma model picks from what is on screen. If no name fits, it looks at a picture of the window and asks before it clicks.
+  It asks before anything that sends, deletes or pays, and never leaves your computer. Best with 16 GB of memory.
+  [How it works](docs/ai-helper.md).
+- **Parakeet** (672 MB): NVIDIA's speech model turns your speech into words on the laptop, instead of the browser's speech
+  service. English only. [Whisper](docs/LOCAL-WHISPER.md) can be used as well.
 
 ## If something isn't working
 
@@ -138,6 +145,7 @@ which app was in front and what the caption at the bottom of the screen said.
 - `app/parse.js` turns the words into commands with plain rules; `app/resolve.js` finds what you named on screen.
 - `app/helper.cs` is a small Windows helper, compiled on the first start with the C# compiler that comes with Windows.
   It reads the screen through Windows accessibility ([FlaUI](https://github.com/FlaUI/FlaUI)), clicks, types and draws the numbers and the caption.
+- `app/smart.js` and `app/brain.js` are the optional AI helper, asked only when the rules have no answer.
 - `lib/` has the system commands: volume, brightness, Wi-Fi, Bluetooth, dark mode, battery, opening apps and websites.
 
 ## Run it from source

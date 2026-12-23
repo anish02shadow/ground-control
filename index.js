@@ -13,14 +13,16 @@ function create({ onCommand = () => null, onActivity = () => {} } = {}) {
     started = true; previous = process.env.NOODLE_EMBEDDED; process.env.NOODLE_EMBEDDED = '1';
     await actions.init(); return actions.installed(); // no HTTP server or browser window
   };
-  const submit = (heard) => {
+  // how: { direct: true } when the words were certainly meant for the computer (typed, or said with the talk key or a name).
+  // Only the AI helper looks at it, and only when no rule understood them.
+  const submit = (heard, how) => {
     for (const raw of [].concat(heard || []).slice(0, 5)) {
       const text = String(raw || '').trim(), r = onCommand(text);
       if (r) { const n = --serial; return { n, text, waiting: 0, done: Promise.resolve({ n, matched: true, id: r.id, text, ok: true, message: r.say, ms: 0 }) }; }
     }
-    return actions.submit(heard);
+    return actions.submit(heard, null, how);
   };
-  const run = (text) => submit(text).done;
+  const run = (text, how) => submit(text, how).done;
   const find = async (names) => {
     const view = new actions.View(), els = await view.ui();
     for (const re of names) {
@@ -70,6 +72,15 @@ const listenWhisper = (options) => require('./app/whisper').create(options);
 const whisperAvailable = () => require('./app/whisper').available();
 const listenWhisperCpp = (options) => require('./app/whisper').create({ ...options, backend: 'cpp' });
 const whisperCppAvailable = () => require('./app/whisper').cppAvailable();
+const listenParakeet = (options) => require('./app/whisper').create({ ...options, backend: 'parakeet' });
+const parakeetAvailable = () => require('./app/whisper').parakeetAvailable();
+// The optional downloads: 'ai' (the AI helper) and 'speech' (Parakeet). Nothing is downloaded until get() is called.
+const extras = {
+  status: () => require('./app/extras').status(), get: (kind) => require('./app/extras').get(kind), stop: (kind) => require('./app/extras').stop(kind),
+  remove: async (kind) => (kind === 'ai' ? require('./app/brain').remove() : require('./app/extras').remove(kind)), onChange: (f) => require('./app/extras').onChange(f),
+};
+// The AI helper: off until use(true), and that does nothing unless it is downloaded.
+const ai = { status: () => require('./app/brain').status(), use: (on) => require('./app/brain').use(on), onChange: (f) => require('./app/brain').onChange(f) };
 const mediaSessions = async () => (await require('./app/helper').ask('media-sessions'))
   .filter((r) => r[0] === 'session').map((r) => ({ app: r[1], status: r[2] }));
-module.exports = { create, listInstalled, speechSource, createSpeech, listen, listenWhisper, whisperAvailable, listenWhisperCpp, whisperCppAvailable, listInputs, mediaSessions, apiVersion: 2 };
+module.exports = { create, listInstalled, speechSource, createSpeech, listen, listenWhisper, whisperAvailable, listenWhisperCpp, whisperCppAvailable, listenParakeet, parakeetAvailable, extras, ai, listInputs, mediaSessions, apiVersion: 2 };

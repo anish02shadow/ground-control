@@ -1,7 +1,7 @@
 # Contributing to Ground Control
 
 Thanks for helping. Ground Control lets people control Windows with their voice, using plain rules on their own
-computer and no AI model. Changes that keep it that way are very welcome: new phrases, apps it doesn't handle yet,
+computer, and no AI model unless you turn one on. Changes that keep it that way are very welcome: new phrases, apps it doesn't handle yet,
 fixes for things it clicks wrong, and clearer words in the window.
 
 ## Before you start
@@ -49,7 +49,8 @@ The tests can't press anything on a real Windows screen. If you change `app/help
 
 ## Keep to these
 
-- No AI model and no cloud service. Ground Control must keep working with nothing but the browser's own speech service.
+- No cloud service, and no AI in the way of the rules. Ground Control must keep working with nothing but the browser's own speech
+  service. The [AI helper](docs/ai-helper.md) is an extra download, asked only when no rule has an answer.
 - Nothing leaves the computer. The window only listens on `127.0.0.1`, and only the page that has the token can send commands.
 - Anything that can't be undone (shutting down, deleting for good, a risky terminal command) asks for a spoken "yes" first.
 - New packages only when there is no small way without them. Say why in the pull request, and add the package and its

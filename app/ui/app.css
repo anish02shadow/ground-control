@@ -85,6 +85,9 @@ body[data-mic="error"] .pill i { background: var(--or-ink); }
 .menu { position: absolute; z-index: 5; top: 52px; right: 18px; width: 230px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 18px 40px -16px var(--shade); animation: arrive 180ms var(--ease); }
 .menu label { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 5px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: var(--mut); } /* a long microphone name is cut short, not let out of the menu */
 .menu select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.menu { max-height: calc(100vh - 70px); overflow-y: auto; }
+.extra { display: grid; gap: 6px; margin-top: -4px; } .extra p { margin: 0; font-size: 12px; line-height: 1.4; color: var(--mut); overflow-wrap: anywhere; }
+.extra button { justify-self: start; font: inherit; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }
 select {
   appearance: none; height: 36px; padding: 0 30px 0 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238c8c91' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 11px center;
   font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--ink);

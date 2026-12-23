@@ -18,4 +18,15 @@ Create one instance per process. `onCommand` can return `{ id, say }` to handle 
 
 `submit` returns a job with a result promise. `run`, `runSteps`, `commands`, `onQueue`, `lineUp` and `dropOne` expose command execution and management. `find` locates accessible controls; `probe` reads cached progress, and `refreshProbe` updates it. `front` reports the active window. `onKey` and `pushToTalk` expose the Windows key listener.
 
+## The AI helper and the downloads
+
+- `extras.status()` gives `{ ai, speech }`, each with `state` (`none`, `getting`, `ready`, `failed`), `percent`, `size` and `error`.
+  `extras.get(kind)`, `extras.stop(kind)` and `extras.remove(kind)` act on one, and `extras.onChange(f)` reports progress.
+  Nothing is downloaded until `get` is called, and Ground Control's window and other programs share the same files.
+- `ai.use(true)` turns the [AI helper](ai-helper.md) on, and does nothing while it isn't downloaded. `ai.status()` gives `{ on, state, problem,
+  using, sees }`, and `ai.onChange(f)` reports changes. `close()` stops it.
+- `submit(heard, { direct: true })` and `run(text, { direct: true })` say the words were certainly meant for the computer. Only then may words no
+  rule knows, and that don't start like a command, reach the AI helper. A result from it has `ai: true`.
+- `listenParakeet(options)` and `parakeetAvailable()` work like `listenWhisper` and `whisperAvailable`.
+
 `speechSource()` returns the browser speech controller script. Serve it from the host's own page and use `GroundListen.create` with the browser's `SpeechRecognition` constructor. `createSpeech(options)` exposes the same controller in Node. Microphone capture and permission remain the host page's responsibility.

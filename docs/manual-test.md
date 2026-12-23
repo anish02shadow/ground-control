@@ -173,5 +173,20 @@ Start it with `npm start`, press **Start listening**, and click into the app nam
 - Gear, Speech engine: with Local Whisper and with whisper.cpp Base installed, say "open Notepad", then switch back to
   Browser speech. Pick another microphone while listening.
 - Without them installed, both entries are greyed out.
+- Gear, Speech engine: **Parakeet** is greyed out until you press **Download**. The percent goes up, **Stop** stops it and
+  **Try again** carries on from there. Then pick it, start listening and say "open Notepad". **Remove** asks once more.
 - From a program that uses `index.js`: start it, run "open Notepad" and close it. No Ground Control window or caption shows,
   and no helper stays running afterwards.
+
+## The AI helper
+
+- Without it: "click the one that makes the player wider" on YouTube says it can't see that, as always.
+- Gear, AI helper, **Download**. Close and open the window halfway: it carries on after **Try again**. When it is there it turns on by itself.
+- The gear then says "On, using the graphics card" (or the processor). Task Manager shows the memory go down after **Off**.
+- `node app/try-ai.js` prints both rounds.
+- YouTube: "click the one that makes the player wider" clicks Theater mode. "click the thumbs up" clicks Like.
+- Gmail: "click the one that throws this away" asks before it clicks Delete. "cancel" drops it.
+- Paint, with a red circle drawn: "click exactly on the red circle" puts a number on it and waits for "yes".
+- Say it, then click another window before it is done: it says the screen changed and doesn't click.
+- Talk to someone in the room while it listens: nothing happens.
+- Close the window: no `voice-brain` program stays in Task Manager.
