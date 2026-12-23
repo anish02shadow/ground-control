@@ -28,12 +28,13 @@ Each request sends the header object `H`, which has the token. Without it the se
 | --- | --- | --- |
 | `GET /results` | | stays open; one line of JSON for each event |
 | `GET /front` | | the window in front |
-| `POST /say` | `{ text: [best guess, other guesses] }` | `{ n, text, waiting }`; the result comes later on `/results` |
+| `GET /ai`, `POST /ai` | `{ op, kind }`; `op` is `on`, `off`, `get`, `stop` or `remove`, `kind` is `ai` or `speech` | the AI helper and the downloads |
+| `POST /say` | `{ text: [best guess, other guesses], source, direct }`; `direct` when typed or said with the talk key | `{ n, text, waiting }`; the result comes later on `/results` |
 | `POST /drop` | `{ n }` | drops one waiting command |
 | `POST /ptt` | `{ key }` | which key to hold to talk |
 | `GET /mine`, `POST /mine` | `{ op, name, steps, was }`; `op` is `check`, `save`, `delete`, `deleteAll` or `run` | your own commands |
 
-`finished()` in `page.js` gets every `/results` event. `type: 'queue'` is the line-up, `type: 'ptt'` is the push-to-talk key, and one
+`finished()` in `page.js` gets every `/results` event. `type: 'queue'` is the line-up, `type: 'ptt'` is the push-to-talk key, `type: 'ai'` is the AI helper and the downloads, and one
 without a `type` is a finished command.
 
 **A new file** for the page needs a line in `FILES` in `server.js` and, for a new kind of file, in `TYPES`.
@@ -42,7 +43,7 @@ without a `type` is a finished command.
 
 ## What the page remembers
 
-Settings are in the browser's `localStorage`: `theme`, `lang`, `mic`, `pttKey`, `steps` (first-run ticks). The server never sees
+Settings are in the browser's `localStorage`: `theme`, `lang`, `mic`, `pttKey`, `engine`, `ai`, `steps` (first-run ticks). The server never sees
 them. A setting it needs is sent when the page opens and again when it changes, as `arm()` does for `pttKey`.
 
 ## Your own commands

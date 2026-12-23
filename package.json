@@ -5,7 +5,7 @@
   "main": "index.js",
   "exports": { ".": "./index.js", "./package.json": "./package.json" },
   "files": ["index.js", "app/*.js", "app/*.cs", "app/*.py", "app/*.ps1", "app/*.html", "app/vendor/*", "app/ui/**/*", "lib/*.js", "lib/**/*.js", "lib/**/*.cs", "lib/**/*.ps1", "LICENSE", "THIRD_PARTY_NOTICES.md"],
-  "description": "Control Windows with your voice. No AI.",
+  "description": "Control Windows with your voice. Plain rules first, an optional local AI second.",
   "license": "MIT",
   "repository": "github:anish02shadow/ground-control",
   "homepage": "https://github.com/anish02shadow/ground-control#readme",
@@ -13,7 +13,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node app/server.js",
-    "test": "node app/test.js && node app/test-listen.js && node app/test-mine.js && node app/test-screen.js && node app/test-helper.js && node --test app/whisper.test.js && node packaging/icons.js --check",
+    "test": "node app/test.js && node app/test-listen.js && node app/test-mine.js && node app/test-screen.js && node app/test-smart.js && node app/test-helper.js && node --test app/whisper.test.js && node packaging/icons.js --check",
     "icons": "node packaging/icons.js"
   },
   "dependencies": {

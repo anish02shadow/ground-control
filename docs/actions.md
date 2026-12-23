@@ -38,6 +38,7 @@ Search for the section title, or for the function name.
 | Seeing | `View`: `ui()` reads the window, `all()` adds words and icons from the picture, `find()` |
 | Numbers and the grid | `number`, `grid`, `clear`, `shown` |
 | From a target to a point | `locate` (find it, then act on it), `clicker` (the click), `named` (first of several names), `closest` |
+| The AI helper | `aiPick` (the thing you mean), `think` (words no rule knew), `askFirst`, `still` ([guide](ai-helper.md)) |
 | Apps and windows | `open`, `openApp`, `switchTo`, `goto`, `tab`, `state`, `close`, `visit` (a web address), `folder` |
 | Typing | `type`, `spoken` (says "comma", types ","), `field`, `edit`, `scratch`, `clearField` |
 | Search | `search`, `findText`, `FINDERS` |

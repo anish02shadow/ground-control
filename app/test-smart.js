@@ -1,27 +1,11 @@
 // node app/test-smart.js : the optional AI helper with a pretend model and a pretend screen. Nothing is downloaded, started,
 // clicked or typed for real. How good the real model is, app/try-ai.js measures.
 const helper = require('./helper'); helper.ask = async () => [];
-const smart = require('./smart'), brain = require('./brain'), extras = require('./extras'), A = require('./actions'), { comboToVks } = require('../lib/win');
+const smart = require('./smart'), brain = require('./brain'), extras = require('./extras'), A = require('./actions'), { scene, comboToVks } = require('./try-ai');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto'), zlib = require('zlib');
 let bad = 0, n = 0; const eq = (got, want, what) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log('FAIL', what, '\n   want', JSON.stringify(want), '\n   got ', JSON.stringify(got)); } };
 const K = (combo) => `keys ${comboToVks(combo).join(',')} x1`;
 
-// A window with some things in it. did lists what was pressed, clicked or typed; move() is the person changing the screen.
-function scene(els, { proc = 'chrome', title = 'Shop - Google Chrome', typing = false, focusName = '' } = {}) {
-  const did = [], pics = []; let list = els.concat(Array.from({ length: 14 }, (_, i) => ({ type: 'Hyperlink', name: `Story ${i + 1}`, x: 900, y: 140 + i * 40, w: 300, h: 30 }))), box = [0, 0, 1280, 800];
-  const ask = async (op, ...a) => {
-    if (op === 'target') return [['window', '1', proc, title, ...box, '1', 5, 5].map(String)];
-    if (op === 'scan') return a[0] === 'hidden' ? [] : [['win', '0', '1', 'front', proc, title, ...box].map(String), ...list.map((e, i) => ['el', i, '0', e.type, e.x, e.y, e.w, e.h, e.x + e.w / 2, e.y + e.h / 2, 'e' + (e.flags || ''), e.name, '', ''].map(String))];
-    if (op === 'focused') return [['focused', typing ? 'Edit' : 'Document', typing ? '1' : '0', focusName]];
-    if (op === 'see') return [['img', 'pretend.raw', '0', '0', '1280', '800']];
-    if (op === 'marks') { if (a[0]) pics.push(a[0]); return []; }
-    if (op === 'type') { did.push(`type ${Buffer.from(a[0], 'base64').toString('utf8')}`); return []; }
-    if (op === 'click') { const e = [...list].reverse().find((x) => +a[0] >= x.x && +a[0] < x.x + x.w && +a[1] >= x.y && +a[1] < x.y + x.h); did.push(`${a[3] === 2 ? 'double ' : ''}${a[2] === 'left' ? '' : a[2] + ' '}click ${e ? e.name : a[0] + ',' + a[1]}`); return []; }
-    if (op === 'keys') { did.push(`keys ${a[0]} x${a[1]}`); return []; }
-    return [];
-  };
-  return { ask, did, pics, change: (f) => { list = f(list); }, move: () => { box = [200, 0, 1080, 800]; } };
-}
 // A pretend model: which name it picks (or null), how sure it is, and what it says to each other kind of question.
 function model({ picks = null, p = 0.97, swayed = false, yes = 0.98, route = 'd', routeP = 0.95, says = '', point = '', sees = true, during } = {}) {
   const asked = []; let turns = 0;

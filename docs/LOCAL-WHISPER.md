@@ -1,4 +1,25 @@
-# Local Whisper transcription
+# Local speech: Parakeet and Whisper
+
+**Parakeet is the one to pick for English.** Press **Download** under **Speech engine** (672 MB, no Python needed), then choose it there.
+Pick Whisper for Hindi or other languages. Both run on the processor and keep sound and words on the PC. Noodle uses the same files.
+
+Measured on 23 December 2026 with 600 clips: 50 things people say to Ground Control and Noodle, in six computer-made voices, half of them
+with noise added. "Right command" means Ground Control did the same as with the typed words. Two processor threads on a cloud computer.
+
+| Engine | Right command | With noise | Wrong command | Words wrong | Time for a phrase | Memory |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Parakeet Unified 0.6B** (this one) | **73%** | **70%** | 12% | 16% | 0.21 s | 0.9 GB |
+| Parakeet 0.6B v3 (Skyfall's) | 68% | 65% | 14% | 18% | 0.15 s | 0.9 GB |
+| Parakeet 0.6B v2 | 64% | 60% | 13% | 21% | 0.24 s | 0.9 GB |
+| Moonshine Base | 58% | 50% | 12% | 27% | 0.06 s | 0.4 GB |
+| Whisper Small (Local Whisper) | 58% | 51% | 15% | 30% | 0.64 s | 0.9 GB |
+| Whisper Base (whisper.cpp Base) | 55% | 43% | 16% | 32% | 0.18 s | 0.4 GB |
+
+Computer-made voices are harder to understand than people, so compare the rows and don't read them as what you will get. All ran in
+sherpa-onnx with smaller 8-bit models; Ground Control runs Whisper in faster-whisper and whisper.cpp, which can differ a little. No
+real voice or accent was tested.
+
+## Local Whisper
 
 Ground Control and Noodle can both use the same local Faster Whisper installation.
 The default speech engines remain available for comparison. Ground Control uses

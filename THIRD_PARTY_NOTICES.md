@@ -12,6 +12,7 @@ In the download, `app/`, `lib/` and `node_modules/` are inside `program/`.
 | systeminformation 5.33.34 (battery, Wi-Fi and system details) | `node_modules/systeminformation` | MIT, Copyright (c) 2014-2026 Sebastian Hildebrandt |
 | screenshot-desktop 1.15.8 ("save a screenshot") | `node_modules/screenshot-desktop` | MIT, Copyright (c) Ben Evans |
 | Inter (font, Latin letters, from @fontsource-variable/inter 5.3.2) | `app/ui/fonts/` | SIL Open Font License 1.1, Copyright 2016 The Inter Project Authors. Full text in `app/ui/fonts/OFL.txt` |
+| Skyfall (how the optional AI helper decides, and the wording it uses) | `app/smart.js` | MIT, Copyright (c) 2026 Kamil Pyć |
 
 Speech is turned into words by the speech service built into Chrome or Edge, under that browser's own terms.
 Ground Control does not include it and sends nothing to its makers.
@@ -39,6 +40,17 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Optional downloads
+
+These are not in this repository or the download. Ground Control gets them from their makers only when you press Download under the gear.
+
+| What | From | Licence |
+| --- | --- | --- |
+| LiteRT-LM 0.21.0 (runs the AI helper's model) | Google, pypi.org | Apache-2.0 |
+| Gemma 4 E2B for LiteRT-LM (the AI helper's model) | Google, huggingface.co/litert-community | Apache-2.0 |
+| sherpa-onnx 2.0.4 with ONNX Runtime (runs Parakeet) | the k2-fsa project, npmjs.com | Apache-2.0 and MIT |
+| Parakeet Unified EN 0.6B (speech to words) | NVIDIA, made smaller by the sherpa-onnx project, huggingface.co | NVIDIA Open Model License |
 
 ## What is not included
 

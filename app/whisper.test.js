@@ -27,3 +27,22 @@ test('whisper.cpp requires its own runtime and model', () => {
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+test('Parakeet runs only when it is downloaded, on the same Node and without Python', () => {
+  const fs = require('fs'), path = require('path'), os = require('os'), extras = require('./extras'), { workerFor, parakeetAvailable } = require('./whisper');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'parakeet-test-')), previous = process.env.GC_MODELS;
+  try {
+    process.env.GC_MODELS = root; assert.equal(parakeetAvailable(), false); assert.equal(workerFor('parakeet', 'en'), null);
+    let status; create({ backend: 'parakeet', onStatus: (s) => { status = s; } }); assert.equal(status, 'unavailable');
+    fs.mkdirSync(path.join(root, 'speech')); fs.writeFileSync(path.join(root, 'speech', 'ready.json'), JSON.stringify({ version: extras.LIST.speech.version }));
+    const w = workerFor('parakeet', 'en'); assert.equal(w.file, process.execPath); assert.equal(w.env.ELECTRON_RUN_AS_NODE, '1'); assert(fs.existsSync(w.args[0])); assert.equal(w.args[1], path.join(root, 'speech'));
+    const out = require('child_process').spawnSync(w.file, w.args, { encoding: 'utf8', input: '' }); assert.deepEqual([out.stdout.trim(), out.status], ['{"type":"error"}', 1]); // its files are missing
+  } finally { if (previous === undefined) delete process.env.GC_MODELS; else process.env.GC_MODELS = previous; fs.rmSync(root, { recursive: true, force: true }); }
+});
+test('the package offers the AI helper and the downloads, and starts neither by itself', () => {
+  const fs = require('fs'), path = require('path'), os = require('os'), previous = process.env.GC_MODELS, root = fs.mkdtempSync(path.join(os.tmpdir(), 'package-test-'));
+  try {
+    process.env.GC_MODELS = root; const gc = require('../index'); assert.equal(gc.apiVersion, 2);
+    assert.deepEqual(Object.entries(gc.extras.status()).map(([k, x]) => [k, x.state]), [['ai', 'none'], ['speech', 'none']]); assert.equal(gc.parakeetAvailable(), false);
+    assert.deepEqual([gc.ai.status().on, gc.ai.use(true).on, gc.ai.status().state], [false, false, 'off']); assert.deepEqual(fs.readdirSync(root), []);
+  } finally { if (previous === undefined) delete process.env.GC_MODELS; else process.env.GC_MODELS = previous; fs.rmSync(root, { recursive: true, force: true }); }
+});
