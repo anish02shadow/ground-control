@@ -17,6 +17,10 @@ const listeners = new Set(); let seen = null;
 let whisper = null, whisperStatus = 'off', whisperTimer;
 const whisperApi = require('./whisper');
 const whisperEvent = (event) => { const line = JSON.stringify(event) + '\n'; for (const c of listeners) c.write(line); };
+const extras = require('./extras'), brain = actions.brain; // the optional downloads, and the AI helper that uses one of them
+const ENGINES = { whisper: ['faster', () => whisperApi.available()], cpp: ['cpp', () => whisperApi.cppAvailable()], parakeet: ['parakeet', () => whisperApi.parakeetAvailable()] };
+const aiStatus = () => ({ ai: brain.status(), extras: extras.status() });
+for (const w of [extras, brain]) w.onChange(() => whisperEvent({ type: 'ai', ...aiStatus() }));
 function stopWhisper() { if (whisper) whisper.stop(); whisper = null; whisperStatus = 'off'; }
 actions.onQueue((l) => { const line = JSON.stringify({ type: 'queue', ...l }) + '\n'; for (const c of listeners) c.write(line); });
 actions.onKey((state) => { const line = JSON.stringify({ type: 'ptt', state }) + '\n'; for (const c of listeners) c.write(line); }); // the push-to-talk key went down, up, or was part of a shortcut
@@ -31,10 +35,10 @@ const server = http.createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/') return end(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'page.html'), 'utf8').replace('__TOKEN__', TOKEN));
   if (req.method === 'GET' && req.url === '/parse.js') return end(200, TYPES['.js'], PARSER);
   if (req.method === 'GET' && FILES[req.url]) return end(200, TYPES[path.extname(FILES[req.url])], fs.readFileSync(path.join(__dirname, FILES[req.url])));
-  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); clearTimeout(quitTimer); clearTimeout(whisperTimer); res.on('close', () => { listeners.delete(res); if (!listeners.size) { quitAfter(5000); whisperTimer = setTimeout(stopWhisper, 5000); } }); return; } // stays open: one line per finished command, and one each time the line-up changes
+  if (req.method === 'GET' && req.url === '/results' && req.headers['x-voice-token'] === TOKEN) { res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' }); res.write(JSON.stringify({ type: 'queue', ...actions.lineUp() }) + '\n'); listeners.add(res); clearTimeout(quitTimer); clearTimeout(whisperTimer); res.on('close', () => { listeners.delete(res); if (!listeners.size) { quitAfter(5000); whisperTimer = setTimeout(() => { stopWhisper(); brain.use(false); }, 5000); } }); return; } // stays open: one line per finished command, and one each time the line-up changes
   if (req.method === 'GET' && req.url === '/whisper' && req.headers['x-voice-token'] === TOKEN) {
     Promise.all([require('./native-speech').listInputs(), Promise.resolve(whisperApi.available())])
-      .then(([devices, available]) => end(200, 'application/json', JSON.stringify({ devices, available, cppAvailable: whisperApi.cppAvailable(), status: whisperStatus })))
+      .then(([devices, available]) => end(200, 'application/json', JSON.stringify({ devices, available, cppAvailable: whisperApi.cppAvailable(), parakeetAvailable: whisperApi.parakeetAvailable(), status: whisperStatus })))
       .catch(() => end(503, 'application/json', '{}')); return;
   }
   if (req.method === 'POST' && req.url === '/whisper' && req.headers['x-voice-token'] === TOKEN) {
@@ -44,10 +48,10 @@ const server = http.createServer((req, res) => {
         const q = JSON.parse(b); stopWhisper();
         if (q.enabled === true) {
           const devices = await require('./native-speech').listInputs();
-          const cpp = q.engine === 'cpp';
-          if (!(cpp ? whisperApi.cppAvailable() : whisperApi.available()) || !devices.some((d) => d.id === q.device) || !listeners.size) throw new Error('Unavailable');
+          const engine = Object.hasOwn(ENGINES, q.engine) ? ENGINES[q.engine] : ENGINES.whisper;
+          if (!engine[1]() || !devices.some((d) => d.id === q.device) || !listeners.size) throw new Error('Unavailable');
           stopWhisper(); // another request may have started one while the microphones were listed
-          whisperStatus = 'starting'; whisper = whisperApi.create({ device: q.device, backend: cpp ? 'cpp' : 'faster',
+          whisperStatus = 'starting'; whisper = whisperApi.create({ device: q.device, backend: engine[0],
             onStatus: (s) => { whisperStatus = s; whisperEvent({ type: 'whisper-status', status: s }); },
             onText: (text) => whisperEvent({ type: 'whisper-text', text }),
             onDiagnostic: (d) => whisperEvent({ type: 'whisper-level', level: d.level }) });
@@ -76,8 +80,26 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && req.url === '/say' && req.headers['x-voice-token'] === TOKEN) {
     let b = ''; req.on('data', (d) => { b += d; if (b.length > 4000) req.destroy(); });
     req.on('end', async () => {
-      let text, privateSpeech; try { const q = JSON.parse(b); text = [].concat(q.text).map((t) => String(t || '').slice(0, 1000)).filter(Boolean).slice(0, 5); privateSpeech = q.source === 'whisper' || q.source === 'cpp'; } catch { return end(400, 'text/plain', 'bad'); }
-      const s = actions.submit(text); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); report(s, text, privateSpeech); // answers at once, so the next phrase is never held up
+      let text, privateSpeech, direct; try { const q = JSON.parse(b); text = [].concat(q.text).map((t) => String(t || '').slice(0, 1000)).filter(Boolean).slice(0, 5); privateSpeech = Object.hasOwn(ENGINES, q.source); direct = q.direct === true; } catch { return end(400, 'text/plain', 'bad'); }
+      const s = actions.submit(text, null, { direct }); end(200, 'application/json', JSON.stringify({ n: s.n, text: s.text, waiting: s.waiting })); report(s, text, privateSpeech); // answers at once, so the next phrase is never held up
+    });
+    return;
+  }
+  // The optional downloads and the AI helper: what is there, get or remove one, and turn the helper on or off.
+  if (req.method === 'GET' && req.url === '/ai' && req.headers['x-voice-token'] === TOKEN) return end(200, 'application/json', JSON.stringify(aiStatus()));
+  if (req.method === 'POST' && req.url === '/ai' && req.headers['x-voice-token'] === TOKEN) {
+    let b = ''; req.on('data', (d) => { b += d; if (b.length > 200) req.destroy(); });
+    req.on('end', async () => {
+      let q; try { q = JSON.parse(b) || {}; } catch { return end(400, 'text/plain', 'bad'); }
+      const kind = Object.hasOwn(extras.LIST, q.kind) ? q.kind : null;
+      try {
+        if (q.op === 'on' || q.op === 'off') brain.use(q.op === 'on');
+        else if (q.op === 'get' && kind) await extras.get(kind);
+        else if (q.op === 'stop' && kind) extras.stop(kind);
+        else if (q.op === 'remove' && kind) { if (kind === 'ai') await brain.remove(); else { stopWhisper(); await new Promise((r) => setTimeout(r, 1700)); extras.remove(kind); } } // the speech program closes first, or Windows keeps its files
+        else return end(400, 'text/plain', 'bad');
+        end(200, 'application/json', JSON.stringify(aiStatus()));
+      } catch { end(400, 'application/json', JSON.stringify({ ...aiStatus(), error: 'That did not work. Close Ground Control, open it and try again' })); }
     });
     return;
   }

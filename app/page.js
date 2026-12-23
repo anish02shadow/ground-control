@@ -3,13 +3,13 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const H = { 'x-voice-token': token };
 let on = false, paused = false, activeEngine = 'browser';
 const engine = () => $('engine').value;
-const localEngine = (v) => v === 'whisper' || v === 'cpp';
+const LOCAL = { whisper: 'Local Whisper', cpp: 'whisper.cpp', parakeet: 'Parakeet' }, localEngine = (v) => Object.hasOwn(LOCAL, v), localName = () => LOCAL[activeEngine] || 'Local speech';
 let localCalls = Promise.resolve();
 async function whisperCall(enabled) {
   const body = JSON.stringify({ enabled, device: Number($('whisperMic').value), engine: activeEngine });
   const call = localCalls.then(async () => {
     const r = await fetch('/whisper', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body });
-    if (!r.ok) throw new Error('Local Whisper is unavailable. Check the local installation.');
+    if (!r.ok) throw new Error(`${localName()} is unavailable. Check that it is installed.`);
   });
   localCalls = call.catch(() => {}); return call;
 }
@@ -19,6 +19,7 @@ async function whisperDevices() {
     if (!r.ok) throw new Error();
     $('engine').querySelector('[value="whisper"]').disabled = !data.available;
     $('engine').querySelector('[value="cpp"]').disabled = !data.cppAvailable;
+    $('engine').querySelector('[value="parakeet"]').disabled = !data.parakeetAvailable;
     const selected = $('whisperMic').value;
     $('whisperMic').replaceChildren(...data.devices.map((d) => { const o = el('option', '', d.name); o.value = d.id; return o; }));
     if ([...$('whisperMic').options].some((o) => o.value === selected)) $('whisperMic').value = selected;
@@ -112,6 +113,27 @@ const menu = (open) => { $('settings').hidden = !open; $('gear').setAttribute('a
 $('gear').onclick = (e) => { e.stopPropagation(); menu($('settings').hidden); };
 $('settings').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => menu(false));
+
+// ---- The optional downloads: the AI helper and Parakeet -----------------------------------------------
+// Neither is there until you press the button, and everything else works the same without them.
+const askAi = (q) => fetch('/ai', { method: q ? 'POST' : 'GET', headers: { ...H, 'content-type': 'application/json' }, ...(q ? { body: JSON.stringify(q) } : {}) }).then((r) => r.json()).then(extrasNow).catch(() => {});
+let had = {};
+function extrasNow({ ai, extras, error }) {
+  const row = (id, kind, x, words) => {
+    const p = $(id).querySelector('p'), b = $(id).querySelector('button');
+    p.textContent = error && x.state === 'ready' ? error : words; b.textContent = { none: `Download (${x.size})`, failed: 'Try again', getting: 'Stop', ready: 'Remove' }[x.state];
+    b.onclick = () => { if (x.state !== 'ready') return askAi({ op: x.state === 'getting' ? 'stop' : 'get', kind }); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Remove it? Press again'; return; } delete b.dataset.sure; if (kind === 'ai') localStorage.removeItem('ai'); else if (engine() === 'parakeet') { $('engine').value = 'browser'; $('engine').onchange(); } askAi({ op: 'remove', kind }); };
+    if (had[kind] !== x.state) delete b.dataset.sure; else if (b.dataset.sure) b.textContent = 'Remove it? Press again';
+  };
+  const part = (x, none, ready) => ({ none, ready, failed: x.error, getting: `Downloading: ${x.percent}% of ${x.size}` })[x.state], A = extras.ai, S = extras.speech;
+  const now = { off: 'Ready. Turn it on to use it.', starting: 'Starting. The first time takes a few minutes.', ready: `On, using the ${ai.using === 'gpu' ? 'graphics card' : 'processor'}.`, asleep: 'On. It starts when it is needed.', failed: `It could not start on this laptop. ${ai.problem}` }[ai.state] || '';
+  row('aiExtra', 'ai', A, part(A, 'Finds what you mean when no rule fits. Runs on this laptop. Best with 16 GB of memory.', now)); row('speechExtra', 'speech', S, part(S, 'Parakeet turns speech into words on this laptop. English only.', 'Parakeet is downloaded.'));
+  $('ai').disabled = A.state !== 'ready'; $('ai').value = ai.on ? 'on' : 'off'; $('engine').querySelector('[value="parakeet"]').disabled = S.state !== 'ready';
+  if (had.ai && had.ai !== 'ready' && A.state === 'ready') { localStorage.ai = 'on'; askAi({ op: 'on' }); } // you just asked for it, so it starts
+  had = { ai: A.state, speech: S.state };
+}
+$('ai').onchange = () => { localStorage.ai = $('ai').value; askAi({ op: $('ai').value }); };
+askAi(localStorage.ai === 'on' ? { op: 'on' } : null);
 
 // ---- All you can say -----------------------------------------------------------------------------
 // Each example fills the box, so nothing runs until you press Enter.
@@ -246,9 +268,10 @@ function finished(r) {
   if (r.type === 'ptt') return key(r.state);
   if (r.type === 'whisper-text') { if (on && localEngine(activeEngine)) { live(r.text, true); heard([r.text]); } return; }
   if (r.type === 'whisper-status') { if (on && localEngine(activeEngine)) {
-    if (r.status === 'unavailable') stop('Local Whisper could not start. Check the selected microphone and installation.', 'error');
-    else state(r.status === 'ready' ? 'Local Whisper is listening' : 'Starting local Whisper…', 'listening');
+    if (r.status === 'unavailable') stop(`${localName()} could not start. Check the selected microphone and installation.`, 'error');
+    else state(r.status === 'ready' ? `${localName()} is listening` : `Starting ${localName()}…`, 'listening');
   } return; }
+  if (r.type === 'ai') return extrasNow(r);
   if (r.type === 'whisper-level') { if (on && localEngine(activeEngine)) [...$('meter').children].forEach((b, i) => { b.style.height = `${4 + Math.round(r.level * 18 * ((i * 7 % 11) / 10) / 100)}px`; }); return; }
   done(r); if (window.GroundMine) GroundMine.result(r); // the command builder hears every result too
   if (r.id === 'pause') { paused = true; state('Say “start listening” to carry on', 'paused'); live(''); } else if (r.id === 'resume') { paused = false; state(hint(), 'listening'); }
@@ -258,18 +281,19 @@ function finished(r) {
 })();
 // said: what it heard, best guess first. Sent in order; the laptop lines them up, so you can keep talking.
 let line = Promise.resolve();
-function send(said) {
+// direct: typed, or said while the talk key was held, so it was certainly meant for the computer.
+function send(said, direct = false) {
   const list = [].concat(said);
   line = line.then(async () => {
-    try { await (await fetch('/say', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ text: list, source: activeEngine }) })).json(); }
+    try { await (await fetch('/say', { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify({ text: list, source: activeEngine, direct }) })).json(); }
     catch { done({ matched: true, ok: false, text: list[0], message: 'Ground Control is not running. Start it again, then try once more.', ms: 0 }); }
   });
 }
-function heard(all) {
+function heard(all, direct) {
   const list = all.map((s) => s.trim()).filter(Boolean); if (!list.length) return;
   if (window.GroundMine && GroundMine.heard(list)) return; // "add that", "run all", "save command" while building one
   if (paused && !list.some((s) => /^(?:please )?(?:(?:start|resume|continue) listening|wake up|listen again)$/i.test(s))) return;
-  send(list);
+  send(list, direct);
 }
 
 // ---- Listening ------------------------------------------------------------------------------------------
@@ -289,7 +313,7 @@ const ear = SR && GroundListen.create({
     else if (kind === 'mic') state('No microphone found. Plug one in or pick it in Windows sound settings. Trying again…', 'error');
   },
 });
-if (!ear) state('Browser speech is unavailable. Select local Whisper in Settings.', 'error');
+if (!ear) state('Browser speech is unavailable. Pick another speech engine in Settings.', 'error');
 // ---- The microphone: Windows' default, or one picked in the window ----------------------------------------------------
 // Speech recognition hears the picked microphone through its own audio track (Chrome and Edge 135 and newer). Kept open
 // only while it listens. If the picked one is unplugged, it uses the Windows default and says so.
@@ -325,7 +349,7 @@ async function key(s) {
     await openMic(); if (held && !on) ear.start($('lang').value);
   } else if (s === 'up' || s === 'cancel') {
     if (!held) return; held = false; clearTimeout(holdT);
-    if (s === 'up') { ear.finish(); const k = kept; kept = []; for (const all of k) heard(all); } else { ear.stop(); kept = []; live(''); }
+    if (s === 'up') { ear.finish(); const k = kept; kept = []; for (const all of k) heard(all, true); } else { ear.stop(); kept = []; live(''); }
     cool = setTimeout(() => { if (held || on) return; closeMic(); document.body.classList.remove('on'); state(idleHint(), 'ready'); live(''); }, s === 'up' ? 2500 : 0); // the words stay up a moment
   }
 }
@@ -340,7 +364,7 @@ async function go() {
   label('Stop listening'); $('go').setAttribute('aria-pressed', 'true'); state(hint(), 'listening'); live('');
   watchFront(); talkingTo(null);
   if (localEngine(activeEngine)) {
-    try { state('Starting local Whisper…', 'listening'); await whisperCall(true); }
+    try { state(`Starting ${localName()}…`, 'listening'); await whisperCall(true); }
     catch (e) { stop(e.message, 'error'); } return;
   }
   if (!ear) return stop('Browser speech is unavailable.', 'error');
@@ -360,4 +384,4 @@ $('whisperMic').onchange = () => { if (on && localEngine(activeEngine)) { stop()
 engineLabels(); whisperDevices();
 $('lang').onchange = () => { localStorage.lang = $('lang').value; langName(); if (on) { stop(); setTimeout(go, 800); } };
 arm(localEngine(engine()) ? 'off' : pttKey()); talkLabels(); // watches the key from the moment the window opens
-$('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t); } };
+$('f').onsubmit = (e) => { e.preventDefault(); const t = $('t').value.trim(); if (t) { $('t').value = ''; send(t, true); } };

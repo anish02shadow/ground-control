@@ -6,6 +6,7 @@ const os = require('os'), { spawn } = require('child_process');
 const registry = require('../lib/commands');
 const { comboToVks } = require('../lib/win');
 const helper = require('./helper'), detect = require('./detect'), R = require('./resolve'), P = require('./parse'), mine = require('./mine');
+const brain = require('./brain'), smart = require('./smart'); // the optional AI helper: off unless you download it and turn it on
 const { SITES, FOLDERS, MARKS } = require('./words');
 let activity = null;
 const setActivity = (f) => { activity = f; };
@@ -153,12 +154,15 @@ async function locate(T, act, o = {}) { // calls act(element) when there is exac
   if (f.sure && f.items.length === 1) return act(f.items[0]);
   if (f.sure && f.items.length > 1) { const items = f.items.slice(0, 40); await number(items, act); return ok(`${items.length} matches: say a number`, { asked: true }); }
   if (T.placeElse) return act(spot(T.placeElse, await area(T.placeElse.of))); if (o.else) return o.else(view);
-  if (f.items.length && !o.exact) { const items = f.items.slice(0, 6); await number(items, act, true); return ok(items.length > 1 ? 'Not sure. Did you mean one of these? Say the number' : `Not sure. Did you mean "${label(items[0])}"? Say "yes"`, { asked: true, ...(items.length === 1 && T.text && !T.kindOnly ? { suggest: { from: T.text, to: label(items[0]) } } : {}) }); }
+  // Only a guess, or nothing at all: the AI helper gets a go, if it is on. "Third video" and the desktop stay with the rules.
+  const ai = () => (o.think === false || (o.exact && o.quick) || T.nth !== undefined || T.zone === 'desktop' ? null : aiPick(o.said || `click ${T.full || T.text}`, act, view));
+  if (f.items.length && !o.exact) { const r = await ai(); if (r) return r; const items = f.items.slice(0, 6); await number(items, act, true); return ok(items.length > 1 ? 'Not sure. Did you mean one of these? Say the number' : `Not sure. Did you mean "${label(items[0])}"? Say "yes"`, { asked: true, ...(items.length === 1 && T.text && !T.kindOnly ? { suggest: { from: T.text, to: label(items[0]) } } : {}) }); }
   if (!o.again && !halt && T.text && !T.rel && T.nth === undefined && !T.region && !T.kindOnly && T.zone !== 'desktop') { // scrolled out of sight, or the page is still loading: one more look
     const hid = R.prep(elements(await ask('scan', 'hidden').catch(() => [])).els), r = R.ranked(hid, T, { icons: false }).filter((x) => x.s >= 90);
     if (r.length === 1 && /o/.test(r[0].e.flags || '') && (await ask('into', r[0].e.id).then(() => true, () => false))) { await nap(400); return locate(T, act, { ...o, again: true }); }
     if (!r.length) { await nap(700); return locate(T, act, { ...o, again: true }); }
   }
+  if (!f.items.length || o.exact) { const r = await ai(); if (r) return r; }
   const what = T.full || T.text, near = T.text && !T.kindOnly ? closest((view.seen && view.seen.els) || [], T.text) : null;
   return no(f.missing && norm(f.missing) !== norm(what) ? `Can't see "${f.missing}" on screen` : `Can't see "${what}" on screen`, near ? { suggest: { from: T.text, to: near } } : {});
 }
@@ -187,6 +191,51 @@ async function named(names, { icon = [], view = new View(), deep = true, skip, p
   const look = (els) => { for (const n of names) { const q = norm(n); const hit = els.filter((e) => (CLICKABLE.has(e.type) || e.type === 'Ocr') && e.kind !== 'taskbar' && e.kind !== 'back' && (e.k === q || e.k2 === q || (partial && q.length > 5 && e.k.startsWith(q + ' '))) && !(skip && skip(e))); if (hit.length) return R.merge(hit); } const ic = els.filter((e) => e.cls && (icon.includes(e.cls) || (e.names || []).some((c) => icon.includes(c))) && e.conf > 0.8 && e.kind === 'front' && !(skip && skip(e))); return ic.length ? R.merge(ic) : null; };
   return look(R.prep(await view.ui())) || (deep ? look(R.prep(await view.all())) : null);
 }
+
+// ---- The AI helper: only when the rules have no answer ------------------------------------------------------------
+// Never on by itself (app/brain.js), and it only ever chooses: the click, the "yes" questions and everything else are the
+// usual ones. It gets the names on screen first, and a picture of the window only when none of those fits.
+const nameOf = (e) => smart.label(e) || label(e);
+// Ask first: when it can't be undone, when it was found in the picture, or when it isn't sure. "Yes" does it.
+async function askFirst(e, act, why) { await number([e], act, true); return ok(`${why} Say "yes"`, { asked: true, ai: true }); }
+// Thinking takes a moment and the screen may have changed: the same thing has to be there still.
+async function still(e) { const same = R.prep(await new View().ui()).filter((x) => x.type === e.type && x.name === e.name && x.kind === e.kind).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0]; return same && Math.hypot(same.x - e.x, same.y - e.y) < 60 ? same : null; }
+const moved = () => no("The screen changed while I was thinking, so I didn't click. Say it again");
+const again = (act) => async (e) => { if (e.type === 'Spot') return act(e); const n = await still(e); if (!n) { await clear(); return moved(); } return act(n); };
+// Finds what the words mean and does act on it. null: it has no answer either, so the usual "Can't see it" follows.
+async function aiPick(said, act, view = new View()) {
+  if (!brain.active()) return null; const stopped = () => halt;
+  try {
+    const els = R.prep(await view.ui()); say(`${said}\x1dThinking…\x1dok`); const got = await smart.pick(brain, els, said, stopped); if (halt) return no('Stopped');
+    if (got && got.items.length > 1) { await number(got.items.slice(0, 40), again(act)); return ok(`${got.items.length} matches: say a number`, { asked: true, ai: true }); }
+    if (got) {
+      const e = got.items[0], name = nameOf(e); if (smart.risky(name, said)) return askFirst(e, again(act), `Click "${name}"?`); if (!got.sure) return askFirst(e, again(act), `Did you mean "${name}"?`);
+      const n = await still(e); if (halt) return no('Stopped'); if (!n) return moved(); const r = await act(n); return { ...r, ai: true };
+    }
+    if (!brain.sees() || !smart.POINTS.test(smart.bareSay(said))) return null; // only "click ..." and the like can mean a place in the picture
+    const shots = await view.shot(); say(`${said}\x1dLooking at the screen…\x1dok`); const w = await target(true), frame = { x: w.x, y: w.y, w: w.w, h: w.h }, p = await smart.look(brain, shots, frame, els, said); if (halt) return no('Stopped'); if (!p) return null;
+    return askFirst(p, async (e) => { const now = await target(true).catch(() => null); if (!now || now.id !== w.id || now.x !== w.x || now.y !== w.y || now.w !== w.w || now.h !== w.h) { await clear(); return moved(); } return act(e); }, p.on ? `Is it "${p.on}", at the number?` : 'Is it where the number is?');
+  } catch { return null; } // it stopped or took too long: as if it wasn't there
+}
+// Words no rule understood, that were meant for the computer (smart.worth). One step only, never a chain of them.
+async function think(c) {
+  const none = no('Not a command, did nothing', { matched: false }); if (!brain.active()) return none; const said = c.text, view = new View();
+  try {
+    const way = (smart.bareSay(said).match(/^(double|right|middle)[ -]?click/i) || [])[1], act = clicker(way && way.toLowerCase() === 'double' ? { count: 2 } : way ? { button: way.toLowerCase() } : {});
+    const points = smart.POINTS.test(smart.bareSay(said)); let kind = 'click';
+    if (!points) { const els = R.prep(await view.ui()), app = view.front && view.front.title ? appOf({ title: view.front.title, proc: view.front.proc || '' }) : ''; say(`${said}\x1dThinking…\x1dok`); kind = await smart.route(brain, app, els, said); if (halt) return no('Stopped');
+      if (['press', 'type', 'scroll', 'open'].includes(kind)) {
+        const line = await smart.command(brain, kind, app, els, said), cmds = line && P.parse(line); if (halt) return no('Stopped'); if (!cmds || cmds.length !== 1 || !AI_MAY[kind].includes(cmds[0].id)) return none;
+        const x = cmds[0]; if (kind === 'type') { const f = await focused(); if (!f.editable || /pass ?(?:word|code|phrase)|\bpin\b|secret/i.test(f.name || '')) return none; }
+        if (kind === 'press' ? smart.riskyKeys(x.combo) || smart.risky(said) : smart.risky(said, line)) return confirmStep(line, x);
+        const r = await act_(x); return { ...r, ai: true };
+      }
+      if (kind !== 'click') return none; }
+    return (await aiPick(said, act, view)) || (points ? no("Can't see that on screen") : none);
+  } catch { return none; }
+}
+const AI_MAY = { press: ['key'], type: ['type'], scroll: ['scroll', 'edge'], open: ['open', 'switch', 'goto'] }; // what each kind may turn into; anything else is dropped
+const act_ = (c) => act(c, { think: false });
 
 // ---- Apps and windows ---------------------------------------------------------------------------------------
 let apps = [];
@@ -430,7 +479,7 @@ const DO = {
   dismiss, cookies: async (c) => { const b = await named(COOKIES[c.yes]); return b ? clicker({})(b[0]) : no("Can't see a cookie button"); }, skipbtn: async (c) => { const { w, e } = await playerButton(SKIPS[c.what], [], (b) => b[0]); if (e) return clicker({})(e); return (await playerKey(w, c.what, `Skipped the ${c.what}`)) || no(`No skip ${c.what} button yet`); },
   media, seek, speed, playeroption: playerOption, playerswitch: playerSwitch, playerinfo: playerInfo, scroll, edge, scrollto: scrollTo, autoscroll: async (c) => { await over({}); stopAuto(); auto = { dir: c.dir, ms: 600 }; const step = () => ask('wheel', auto && auto.dir === 'up' ? 1 : -1).catch(() => stopAuto()); auto.t = setInterval(step, auto.ms); return ok('Scrolling. Say "stop"'); },
   stop: async () => { halt = true; return stopAuto() ? ok('Stopped') : ok('Stopped'); }, toggle, set: setValue, nudge, expand, wait: async (c) => { await nap(c.secs * 1000); return halt ? no('Stopped') : ok(`Waited ${c.secs} seconds`); },
-  run: (c, o = {}) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args, o.sure)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }
+  think, run: (c, o = {}) => (SHORTCUT[c.cmd] ? keys(SHORTCUT[c.cmd], 1, c.cmd.replace(/_/g, ' ')) : run(c.cmd, c.args, o.sure)), seq: async (c, o) => { let r; for (const x of c.of) { r = await act(x, o); if (!r.ok || r.asked) return r; await sleep(120); } return r; }
 };
 // ---- Your own commands -------------------------------------------------------------------------------------------------------------------------
 // Each step runs like you said it yourself, one after another. A step that fails stops the rest. A step that asks for
@@ -498,8 +547,9 @@ const emptyQueue = (why) => { const n = queue.length; for (const j of queue.spli
 // Takes a phrase at any time, also while something is running. Returns at once:
 // { n, text, waiting } and done, a promise for the result. Commands run one by one in the order they were said.
 // pre: { text, cmds } already worked out (the builder's "Run all"), instead of what was heard.
-function submit(heard, pre) {
-  const { text, cmds, rest, fix } = pre ? { rest: [], ...pre } : understand(heard), n = ++seq, id = cmds && cmds.map((c) => c.id).join('+'), busy = () => !!running || queue.length > 0;
+function submit(heard, pre, how = {}) { // how.direct: certainly meant for the computer (typed, the talk key held, or Noodle's name said)
+  let { text, cmds, rest, fix } = pre ? { rest: [], ...pre } : understand(heard); if (!cmds && brain.active() && smart.worth(text, how.direct)) cmds = [{ id: 'think', text }];
+  const n = ++seq, id = cmds && cmds.map((c) => c.id).join('+'), busy = () => !!running || queue.length > 0;
   const now = (r) => { if (r.message) say(r.message); return { n, text, waiting: 0, done: Promise.resolve({ matched: true, id, text, ok: true, ms: 0, ...r }) }; };
   if (!cmds) { if (!busy()) say(`${text}\x1dNot a command, did nothing\x1d`); return { n, text, waiting: 0, done: Promise.resolve({ matched: false, id, text, ok: false, message: 'No command, did nothing', ms: 0 }) }; }
   // These never wait in line.
@@ -508,7 +558,7 @@ function submit(heard, pre) {
   if (id === 'queue') return now({ message: queue.length ? queue.map((j, i) => `${i + 1}. ${j.text}`).join('\n') : 'Nothing is waiting' });
   if (id === 'unqueue' || (id === 'cancel' && queue.length)) { const j = queue.pop(); if (j) { drop(j, 'Cancelled'); changed(); return now({ message: `Cancelled "${j.text}"` }); } if (running) { halt = true; return now({ message: `Stopped "${running.text}"` }); } return now({ message: 'Nothing is waiting' }); }
   if (fix) { const j = queue.pop(); if (j) drop(j, `Changed to "${text}"`); else if (running) halt = true; } // "no, click Save": replaces the last one
-  let finish; const done = new Promise((r) => { finish = r; }), job = { n, text, cmds, rest, finish };
+  let finish; const done = new Promise((r) => { finish = r; }), job = { n, text, cmds, rest, finish, how };
   const answer = showing() && ['pick', 'yes', 'digit', 'cancel', 'clear'].includes(id); if (answer || (fix && running)) queue.unshift(job); else queue.push(job); // the answer to "say a number" goes first
   const waiting = running ? queue.indexOf(job) + 1 : queue.indexOf(job); if (waiting > 0 && !answer) say(`Next: ${text}${waiting > 1 ? `  (${waiting} waiting)` : ''}`); if (wakeUp) wakeUp(); work(); changed(); return { n, text, waiting, done };
 }
@@ -523,14 +573,15 @@ async function work() {
   working = false;
 }
 let asked = 0;
-async function runJob({ text, cmds, rest }) {
+async function runJob({ text, cmds, rest, how = {} }) {
   const id = cmds.map((c) => c.id).join('+'), t = Date.now(); let r;
   if (id === 'repeat') { if (!last) return { matched: true, id, text, ok: false, message: 'Nothing to repeat', ms: 0 }; cmds = last; } else if (!['yes', 'cancel', 'clear', 'pick'].includes(id)) last = cmds;
   const alts = cmds.length === 1 && cmds[0].target ? rest.map((s) => P.parse(s)).filter((c) => c && c.length === 1 && c[0].id === cmds[0].id && c[0].target).map((c) => c[0].target) : [];
-  try { for (let i = 0; i < cmds.length; i++) { if (halt) { r = no('Stopped'); break; } r = await doOne(cmds[i], { alts }); if (!r.ok || r.asked) break; if (!['type', 'scratch', 'run', 'nudge', 'wait'].includes(cmds[i].id)) typed = null; if (i < cmds.length - 1) await nap(['open', 'goto', 'switch', 'url', 'click', 'search'].includes(cmds[i].id) ? 500 : 80); } } catch (e) { r = no(e.message); }
+  try { for (let i = 0; i < cmds.length; i++) { if (halt) { r = no('Stopped'); break; } r = await doOne(cmds[i], { alts, ...(cmds.length === 1 && id === 'click' ? { said: text } : {}) }); if (!r.ok || r.asked) break; if (!['type', 'scratch', 'run', 'nudge', 'wait'].includes(cmds[i].id)) typed = null; if (i < cmds.length - 1) await nap(['open', 'goto', 'switch', 'url', 'click', 'search'].includes(cmds[i].id) ? 500 : 80); } } catch (e) { r = no(e.message); }
+  if (!r.ok && !halt && ['open', 'switch'].includes(id) && brain.active() && smart.worth(text, how.direct)) { const a = await think({ text }); if (a.matched !== false) r = a; } // no app or window is called that: maybe it's something on screen
   say(String(r.message).includes('\n') ? r.message : `${text}\x1d${r.message}${queue.length ? `   (${queue.length} waiting)` : ''}\x1d${r.ok ? 'ok' : 'bad'}`); return { matched: true, id, text, ...r, ms: Date.now() - t };
 }
-const handle = (heard) => submit(heard).done;
+const handle = (heard, how) => submit(heard, null, how).done;
 // ---- Push-to-talk ------------------------------------------------------------------------------------------------------------------------------
 // The keys you can hold to talk. Right Ctrl and Right Shift still reach apps (they do nothing alone); the others are kept
 // from apps while push-to-talk is on, so Caps Lock doesn't switch capitals and F8 doesn't do what the app has it for.
@@ -543,5 +594,5 @@ async function pushToTalk(key) { // key: one of TALK_KEYS, or 'off'
 }
 const onKey = (f) => helper.onKey(f);
 async function init() { await helper.start(); detect.load(); apps = (await run('list_installed_apps')).apps || []; return { apps: apps.length }; }
-function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); helper.stop(); }
-module.exports = { init, stop, handle, submit, runSteps, mine, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest, installed: () => apps.slice(), setActivity };
+function stop() { stopAuto(); for (const t of timers.splice(0)) clearTimeout(t.h); for (const v of held) ask('up', v).catch(() => {}); brain.stop(); helper.stop(); }
+module.exports = { brain, init, stop, handle, submit, runSteps, mine, pushToTalk, onKey, TALK_KEYS, understand, spoken, windows, appOf, View, ALLOWED, DO, ask, onQueue, lineUp, dropOne, front, closest, installed: () => apps.slice(), setActivity };

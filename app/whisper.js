@@ -1,6 +1,6 @@
-// Shared local Whisper listener. PCM and transcripts stay in memory and on this PC.
+// Shared listener for speech that is turned into words on this PC: Whisper, whisper.cpp or Parakeet (backend). PCM and transcripts stay in memory and on this PC.
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
-const { executable } = require('./native-speech');
+const { executable } = require('./native-speech'), extras = require('./extras');
 const home = () => process.env.NOODLE_WHISPER_HOME || path.join(process.env.LOCALAPPDATA || os.homedir(), 'Noodle', 'whisper');
 const cppHome = () => process.env.NOODLE_WHISPER_CPP_HOME || path.join(process.env.LOCALAPPDATA || os.homedir(), 'Noodle', 'whisper-cpp');
 function cppAvailable() {
@@ -10,6 +10,16 @@ function cppAvailable() {
 function available() {
   const root = home();
   return fs.existsSync(path.join(root, 'venv', 'Scripts', 'python.exe')) && fs.existsSync(path.join(root, 'small', 'model.bin'));
+}
+const parakeetAvailable = () => extras.ready('speech');
+// What to run for each engine: null when it isn't there.
+function workerFor(backend, language) {
+  // Parakeet runs on the same Node (or, in Noodle, the same Electron acting as Node) as this program: no Python.
+  if (backend === 'parakeet') return parakeetAvailable() ? { file: process.execPath, args: [path.join(__dirname, 'parakeet-worker.js'), extras.dir('speech')], env: { ELECTRON_RUN_AS_NODE: '1' } } : null;
+  const cpp = backend === 'cpp'; if (!(cpp ? cppAvailable() : available())) return null;
+  const root = cpp ? cppHome() : home();
+  return { file: path.join(root, 'venv', 'Scripts', 'python.exe'), args: ['-u', path.join(__dirname, cpp ? 'whisper-cpp-worker.py' : 'whisper-worker.py'), path.join(root, cpp ? 'ggml-base.bin' : 'small'), /^(?:en|hi|auto)$/.test(language) ? language : 'en'],
+    env: { HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', TRANSFORMERS_OFFLINE: '1', ...(cpp ? { OMP_WAIT_POLICY: 'PASSIVE', KMP_BLOCKTIME: '0', OMP_NUM_THREADS: '2', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' } : {}) } };
 }
 // 20 ms frames with pre-roll, silence hangover and a hard 12 second limit.
 function segmenter(emit, diagnostic = () => {}) {
@@ -41,15 +51,11 @@ function create({ backend = 'faster', device = -1, language = 'en', onText = () 
   function stop() { stopped = true; if (capture) capture.kill(); if (worker) { worker.stdin.end(); const p = worker; setTimeout(() => p.kill(), 1500).unref(); } }
   function fail() { if (!stopped) { say('unavailable'); stop(); } }
   async function start() {
-    const cpp = backend === 'cpp';
-    if (!(cpp ? cppAvailable() : available())) return fail();
+    const w = workerFor(backend, language); if (!w) return fail();
     try {
       const exe = await executable(); if (stopped) return;
-      const root = cpp ? cppHome() : home(), python = path.join(root, 'venv', 'Scripts', 'python.exe');
       say('starting');
-      worker = spawn(python, ['-u', path.join(__dirname, cpp ? 'whisper-cpp-worker.py' : 'whisper-worker.py'), path.join(root, cpp ? 'ggml-base.bin' : 'small'), /^(?:en|hi|auto)$/.test(language) ? language : 'en'],
-        { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', TRANSFORMERS_OFFLINE: '1',
-          ...(cpp ? { OMP_WAIT_POLICY: 'PASSIVE', KMP_BLOCKTIME: '0', OMP_NUM_THREADS: '2', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' } : {}) } });
+      worker = spawn(w.file, w.args, { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ...w.env } });
       worker.stdin.on('error', fail); worker.on('error', fail); worker.on('close', () => { if (!stopped) fail(); });
       let buf = ''; worker.stdout.setEncoding('utf8').on('data', (chunk) => {
         buf += chunk; let at;
@@ -73,4 +79,4 @@ function create({ backend = 'faster', device = -1, language = 'en', onText = () 
   }
   start(); return { stop };
 }
-module.exports = { create, available, cppAvailable, segmenter };
+module.exports = { create, available, cppAvailable, parakeetAvailable, workerFor, segmenter };
