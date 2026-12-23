@@ -8,6 +8,20 @@ test('Whisper segmentation drops silence and emits a voiced utterance across chu
   feed(phrase.subarray(0, 107)); feed(phrase.subarray(107));
   assert.equal(out.length, 1); assert(out[0].length <= 384000);
 });
+test('steady noise, like a fan or what is left of a video, does not run two commands together', () => {
+  const out = [], feed = segmenter((b) => out.push(b)), noise = (a) => { const b = Buffer.alloc(640); for (let i = 0; i < 320; i++) b.writeInt16LE(Math.round((Math.random() - .5) * a), i * 2); return b; };
+  const say = (n, a) => { for (let i = 0; i < n; i++) feed(noise(a)); };
+  say(200, 2500); out.length = 0; for (let k = 0; k < 3; k++) { say(50, 14000); say(100, 2500); } assert.equal(out.length, 3); assert(out.every((b) => b.length < 640 * 110));
+});
+test('sound from the host is used instead of the microphone, made louder, and the microphone steps in when it stops', async () => {
+  const code = (s) => ({ file: process.execPath, args: ['-e', s], env: {} }), wait = (ms) => new Promise((r) => setTimeout(r, ms)), until = async (f) => { for (let i = 0; i < 200 && !f(); i++) await wait(25); assert(f()); };
+  const echo = `console.log('{"type":"ready"}'); let b = Buffer.alloc(0); process.stdin.on('data', (d) => { b = Buffer.concat([b, d]); while (b.length >= 4 && b.length >= 4 + b.readUInt32LE(0)) { const n = b.readUInt32LE(0); let top = 0; for (let i = 0; i < n; i += 2) top = Math.max(top, b.readInt16LE(4 + i)); console.log(JSON.stringify({ type: 'text', text: String(top) })); b = b.subarray(4 + n); } }).on('end', () => process.exit(0));`;
+  let give = null, opened = 0, ended = 0; const heard = [], states = [];
+  const l = create({ run: code(echo), microphone: async () => { opened++; return process.execPath; }, patience: 300, audio: (f) => { give = f; return () => { ended++; }; }, onText: (t) => heard.push(+t), onStatus: (s) => states.push(s) });
+  await until(() => give); for (let i = 0; i < 60; i++) give(frame(0)); assert.equal(states.at(-1), 'ready'); assert.equal(opened, 0);
+  for (let i = 0; i < 25; i++) give(frame(400)); for (let i = 0; i < 40; i++) give(frame(0)); await until(() => heard.length === 1); assert(heard[0] > 1200, 'quiet speech is made louder: ' + heard[0]);
+  await until(() => opened > 0); l.stop(); assert.equal(ended, 1);
+});
 test('whisper.cpp requires its own runtime and model', () => {
   const fs = require('fs'), path = require('path'), os = require('os');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'whisper-cpp-test-'));
