@@ -63,7 +63,7 @@ function booster(emit) {
 function create({ backend = 'faster', device = -1, language = 'en', audio = null, patience = 5000, run = workerFor(backend, language), microphone = executable, onText = () => {}, onTranscript = () => {}, onStatus = () => {}, onDiagnostic = () => {} } = {}) {
   let stopped = false, worker, capture, status = '', leave = null, watch = null, opening = false;
   const say = (s) => { if (!stopped && s !== status) { status = s; onStatus(s); } };
-  function stop() { stopped = true; clearInterval(watch); if (leave) leave(); if (capture) capture.kill(); if (worker) { worker.stdin.end(); const p = worker; setTimeout(() => p.kill(), 1500).unref(); } }
+  function stop() { if (stopped) return; stopped = true; clearInterval(watch); if (leave) leave(); if (capture) capture.kill(); if (worker) { worker.stdin.end(); const p = worker; setTimeout(() => p.kill(), 1500).unref(); } }
   function fail() { if (!stopped) { say('unavailable'); stop(); } }
   async function start() {
     const w = run; if (!w) return fail();
