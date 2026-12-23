@@ -28,5 +28,8 @@ Create one instance per process. `onCommand` can return `{ id, say }` to handle 
 - `submit(heard, { direct: true })` and `run(text, { direct: true })` say the words were certainly meant for the computer. Only then may words no
   rule knows, and that don't start like a command, reach the AI helper. A result from it has `ai: true`.
 - `listenParakeet(options)` and `parakeetAvailable()` work like `listenWhisper` and `whisperAvailable`.
+- `listenParakeet`, `listenWhisper` and `listenWhisperCpp` take `audio`, for sound that isn't the microphone's own, like Noodle's microphone
+  without the speakers: `audio(f)` calls `f` with 16 kHz 16-bit mono sound and returns a function that ends it. If it is silent for 5
+  seconds, the microphone is opened until it is back. `takesAudio` is `true` when this version can do that.
 
 `speechSource()` returns the browser speech controller script. Serve it from the host's own page and use `GroundListen.create` with the browser's `SpeechRecognition` constructor. `createSpeech(options)` exposes the same controller in Node. Microphone capture and permission remain the host page's responsibility.

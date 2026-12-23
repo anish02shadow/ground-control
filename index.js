@@ -83,4 +83,4 @@ const extras = {
 const ai = { status: () => require('./app/brain').status(), use: (on) => require('./app/brain').use(on), onChange: (f) => require('./app/brain').onChange(f) };
 const mediaSessions = async () => (await require('./app/helper').ask('media-sessions'))
   .filter((r) => r[0] === 'session').map((r) => ({ app: r[1], status: r[2] }));
-module.exports = { create, listInstalled, speechSource, createSpeech, listen, listenWhisper, whisperAvailable, listenWhisperCpp, whisperCppAvailable, listenParakeet, parakeetAvailable, extras, ai, listInputs, mediaSessions, apiVersion: 2 };
+module.exports = { create, listInstalled, speechSource, createSpeech, listen, listenWhisper, whisperAvailable, listenWhisperCpp, whisperCppAvailable, listenParakeet, parakeetAvailable, extras, ai, listInputs, mediaSessions, takesAudio: true, apiVersion: 2 };

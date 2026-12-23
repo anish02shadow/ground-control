@@ -21,15 +21,15 @@ function workerFor(backend, language) {
   return { file: path.join(root, 'venv', 'Scripts', 'python.exe'), args: ['-u', path.join(__dirname, cpp ? 'whisper-cpp-worker.py' : 'whisper-worker.py'), path.join(root, cpp ? 'ggml-base.bin' : 'small'), /^(?:en|hi|auto)$/.test(language) ? language : 'en'],
     env: { HF_HUB_OFFLINE: '1', HF_HUB_DISABLE_TELEMETRY: '1', TRANSFORMERS_OFFLINE: '1', ...(cpp ? { OMP_WAIT_POLICY: 'PASSIVE', KMP_BLOCKTIME: '0', OMP_NUM_THREADS: '2', OPENBLAS_NUM_THREADS: '1', MKL_NUM_THREADS: '1' } : {}) } };
 }
-// 20 ms frames with pre-roll, silence hangover and a hard 12 second limit.
+// 20 ms frames with pre-roll, silence hangover and a hard 12 second limit. What counts as silence is the quietest tenth of a
+// second of the last three, so a fan or what is left of a video doesn't run your commands together.
 function segmenter(emit, diagnostic = () => {}) {
-  let tail = Buffer.alloc(0), pre = [], frames = [], silence = 0, voiced = 0, run = 0, noise = 0.002, ticks = 0;
+  let tail = Buffer.alloc(0), pre = [], frames = [], silence = 0, voiced = 0, run = 0, soft = 0, ticks = 0; const past = new Float64Array(150).fill(0.002);
   const reset = () => { frames = []; silence = 0; voiced = 0; run = 0; };
   function frame(b) {
     let sum = 0; for (let i = 0; i < b.length; i += 2) { const x = b.readInt16LE(i) / 32768; sum += x * x; }
-    const rms = Math.sqrt(sum / (b.length / 2)), threshold = Math.max(0.006, Math.min(0.04, noise * 3));
-    const voice = rms > threshold;
-    if (!frames.length && !voice) noise = Math.max(0.0005, Math.min(0.02, noise * 0.98 + rms * 0.02));
+    const rms = Math.sqrt(sum / (b.length / 2)); soft += (rms - soft) * .2; past[ticks % 150] = soft; let quietest = 1; for (const x of past) if (x < quietest) quietest = x;
+    const voice = rms > Math.max(0.006, Math.min(0.2, quietest * 2.5));
     if (!frames.length) {
       pre.push(b); if (pre.length > 15) pre.shift(); run = voice ? run + 1 : 0;
       if (run >= 3) { frames = pre.slice(); pre = []; voiced = run; silence = 0; }
@@ -45,15 +45,30 @@ function segmenter(emit, diagnostic = () => {}) {
     tail = Buffer.from(data.subarray(i));
   };
 }
-function create({ backend = 'faster', device = -1, language = 'en', onText = () => {}, onTranscript = () => {}, onStatus = () => {}, onDiagnostic = () => {} } = {}) {
-  let stopped = false, worker, capture, status = '';
+// The gain gain-input.cs gives the microphone, for sound that comes from the host instead: up to 8 times, less when it is loud.
+function booster(emit) {
+  let tail = Buffer.alloc(0), before = 0, low = 0, gain = 8;
+  return (chunk) => {
+    const data = tail.length ? Buffer.concat([tail, chunk]) : chunk; let at = 0;
+    for (; at + 640 <= data.length; at += 640) {
+      const x = new Float64Array(320), out = Buffer.alloc(640); let max = 1;
+      for (let i = 0; i < 320; i++) { const v = data.readInt16LE(at + i * 2); low = .97 * (low + v - before); before = v; x[i] = low; max = Math.max(max, Math.abs(low)); }
+      gain = Math.min(8, 22000 / max, gain + .1); for (let i = 0; i < 320; i++) out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.trunc(x[i] * gain))), i * 2); emit(out);
+    }
+    tail = Buffer.from(data.subarray(at));
+  };
+}
+// audio: where the sound comes from when it isn't the microphone itself: audio(f) calls f with 16 kHz 16-bit mono sound as it
+// comes, and returns a function that ends that. Should it fall silent for 5 seconds (patience), the microphone is used until it is back.
+function create({ backend = 'faster', device = -1, language = 'en', audio = null, patience = 5000, run = workerFor(backend, language), microphone = executable, onText = () => {}, onTranscript = () => {}, onStatus = () => {}, onDiagnostic = () => {} } = {}) {
+  let stopped = false, worker, capture, status = '', leave = null, watch = null, opening = false;
   const say = (s) => { if (!stopped && s !== status) { status = s; onStatus(s); } };
-  function stop() { stopped = true; if (capture) capture.kill(); if (worker) { worker.stdin.end(); const p = worker; setTimeout(() => p.kill(), 1500).unref(); } }
+  function stop() { stopped = true; clearInterval(watch); if (leave) leave(); if (capture) capture.kill(); if (worker) { worker.stdin.end(); const p = worker; setTimeout(() => p.kill(), 1500).unref(); } }
   function fail() { if (!stopped) { say('unavailable'); stop(); } }
   async function start() {
-    const w = workerFor(backend, language); if (!w) return fail();
+    const w = run; if (!w) return fail();
     try {
-      const exe = await executable(); if (stopped) return;
+      if (!audio) await microphone(); if (stopped) return;
       say('starting');
       worker = spawn(w.file, w.args, { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: { ...process.env, ...w.env } });
       worker.stdin.on('error', fail); worker.on('error', fail); worker.on('close', () => { if (!stopped) fail(); });
@@ -64,14 +79,18 @@ function create({ backend = 'faster', device = -1, language = 'en', onText = () 
           if (m.type === 'error') return fail();
           if (m.type === 'text' && !stopped) { onTranscript(m.text); onText(m.text); }
           if (m.type === 'ready' && !stopped) {
-            capture = spawn(exe, ['--pcm', '--device', String(device)], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
             const feed = segmenter((pcm) => {
               if (!stopped && worker.stdin.writable && worker.stdin.writableLength < 768000) {
                 const h = Buffer.alloc(4); h.writeUInt32LE(pcm.length); worker.stdin.write(h); worker.stdin.write(pcm);
               }
             }, onDiagnostic);
-            capture.stdout.on('data', feed); capture.on('spawn', () => say('ready'));
-            capture.on('error', fail); capture.on('close', () => { if (!stopped) fail(); });
+            const own = async () => { let exe; try { exe = await microphone(); } catch { return fail(); } if (stopped || (audio && Date.now() - last <= patience)) return;
+              const p = capture = spawn(exe, ['--pcm', '--device', String(device)], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }), over = () => { if (!stopped && capture === p) fail(); };
+              p.stdout.on('data', (d) => { if (capture === p) feed(d); }); p.on('spawn', () => say('ready')); p.on('error', over); p.on('close', over); };
+            let last = Date.now(); if (!audio) own(); else {
+              const boost = booster(feed); leave = audio((d) => { if (stopped) return; last = Date.now(); if (capture) { const p = capture; capture = null; p.kill(); } say('ready'); boost(d); });
+              watch = setInterval(() => { if (!stopped && !capture && !opening && Date.now() - last > patience) { opening = true; own().finally(() => { opening = false; }); } }, Math.max(20, patience / 10)); watch.unref();
+            }
           }
         }
       });
@@ -79,4 +98,4 @@ function create({ backend = 'faster', device = -1, language = 'en', onText = () 
   }
   start(); return { stop };
 }
-module.exports = { create, available, cppAvailable, parakeetAvailable, workerFor, segmenter };
+module.exports = { create, available, cppAvailable, parakeetAvailable, workerFor, segmenter, booster };
